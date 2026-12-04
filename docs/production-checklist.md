@@ -67,7 +67,7 @@ Use this checklist with the [deployment guide](deployment.md) and
   and a principal-aware limit after authentication. The framework does not
   choose an algorithm because the right fairness model (token bucket / GCRA /
   fixed window) is deployment-specific.
-- [ ] **Timeouts.** Set client-side via `ConnectStore.from_address(..., timeout_ms=…)`; keep application-server and ingress read/write/idle/graceful-shutdown timeouts finite. Set deadlines using measured RPC latency and the caller's budget.
+- [ ] **Timeouts.** Set the client timeout with `ConnectStore.from_address(..., timeout_ms=…)`. Keep application-server and ingress read, write, idle, and graceful-shutdown timeouts finite. Set deadlines using measured RPC latency and the caller's budget.
 - [ ] **`/healthz` (liveness)** returns 200 unconditionally once the process is alive. Your supervisor (Lambda runtime, Cloud Run, systemd, K8s, ...) restarts the process if this fails. No auth — probes are unauthenticated.
 - [ ] **`/readyz` (readiness)** returns 200 only after the ConnectStore server
   and storage adapter are initialized and while the server is accepting

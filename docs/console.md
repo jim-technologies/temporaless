@@ -122,7 +122,7 @@ limits: {defaultPageSize: 50, maxPageSize: 100}
 |---|---|---|
 | `loopback` | Development | The listener must bind to loopback. The API requires `localhost` or a loopback IP in `Host` and accepts browser requests from the same origin. This mode uses no bearer token. |
 | `staticToken` | A private network | One bearer token from a mounted file (at least 16 bytes); sees every store. |
-| `jwt` + `openfga` | Hosted, multi-tenant | ES256/RS256 JWTs verified against a JWKS URL or file (issuer, audience, expiry, 30 s leeway; subject and tenant claims configurable). A store is visible only when its `workspace` equals the token's tenant and OpenFGA allows `user:<sub> <readRelation> workspace:<workspace>`; payload values also need `payloadRelation`. Decisions are cached for 30 s. Failed relationship checks deny access. |
+| `jwt` + `openfga` | Hosted, multi-tenant | ES256/RS256 JWTs verified against a JWKS URL or file (issuer, audience, and expiry with 30 s leeway). Subject and tenant claims are configurable. Store access requires the token tenant to match its `workspace` and OpenFGA to allow `user:<sub> <readRelation> workspace:<workspace>`. Payload access also requires `payloadRelation`. Decisions are cached for 30 s. Failed relationship checks deny access. |
 
 The browser keeps the bearer token in tab memory and checks it with
 `GetInspectionCapabilities` before opening the dashboard. After an
