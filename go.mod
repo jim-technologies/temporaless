@@ -11,7 +11,7 @@ require (
 	github.com/apache/opendal/bindings/go v0.1.16
 	github.com/cloudevents/sdk-go/v2 v2.16.2
 	github.com/google/uuid v1.6.0
-	github.com/jim-technologies/invariantprotocol v0.17.2-0.20261204041210-ec7953d7b495
+	github.com/jim-technologies/invariantprotocol v0.17.2-0.20261204042214-0d4e9ff8000b
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/stretchr/testify v1.12.1
