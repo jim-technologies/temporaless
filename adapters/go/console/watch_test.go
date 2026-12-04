@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jim-technologies/temporaless/adapters/go/console"
+	"github.com/jim-technologies/temporaless/adapters/go/console/internal/terminalv1"
 )
 
 func TestRunSummaryConnectStream(t *testing.T) {
@@ -35,7 +36,7 @@ func TestRunSummaryConnectStream(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-				h.server.URL+"/medallion.terminal.v1.TerminalService/Stream", bytes.NewReader(append(envelope, payload...)))
+				h.server.URL+terminalv1.TerminalService_Stream_FullMethodName, bytes.NewReader(append(envelope, payload...)))
 			if err != nil {
 				t.Fatal(err)
 			}
