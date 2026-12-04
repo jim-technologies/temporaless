@@ -13,12 +13,12 @@ import (
 
 	opendalfs "github.com/apache/opendal-go-services/fs"
 	opendals3 "github.com/apache/opendal-go-services/s3"
-	opendal "github.com/apache/opendal/bindings/go"
 	invariant "github.com/jim-technologies/invariantprotocol/go"
 	"github.com/jim-technologies/temporaless/adapters/go/console"
 	"github.com/jim-technologies/temporaless/adapters/go/console/configv1"
 	"github.com/jim-technologies/temporaless/adapters/go/inspection"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"go.yaml.in/yaml/v3"
 	"google.golang.org/protobuf/encoding/protojson"
 )

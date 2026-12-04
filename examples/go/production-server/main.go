@@ -40,10 +40,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/apache/opendal-go-services/fs"
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/google/uuid"
 	"github.com/jim-technologies/temporaless/adapters/go/connectstore"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 )
 
 type ctxKey int

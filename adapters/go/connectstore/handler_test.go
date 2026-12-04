@@ -11,12 +11,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/apache/opendal-go-services/fs"
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/jim-technologies/temporaless/adapters/go/gocdkclaims"
 	"github.com/jim-technologies/temporaless/adapters/go/scanquery"
 	temporalessv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1"
 	"github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1/temporalessv1connect"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"gocloud.dev/blob/fileblob"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"

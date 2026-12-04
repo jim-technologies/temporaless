@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strings"
 
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/jim-technologies/temporaless/adapters/go/janitor"
 	temporalessv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"google.golang.org/protobuf/proto"
 )
 

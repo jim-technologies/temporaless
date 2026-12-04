@@ -53,7 +53,8 @@ The production image uses the same upstream Python 3.14.10 and uv 0.13.10.
 
 Go dependencies live in `go.mod`:
 
-- `github.com/apache/opendal/bindings/go`: default storage implementation.
+- [OpenDAL Go binding](../third_party/opendal-go/README.md): the storage adapter
+  uses an ABI-compatible fix for scalar metadata returns.
 - `github.com/apache/opendal-go-services`: OpenDAL service schemes used by tests and examples.
 - `gocloud.dev`: narrow Go claim adapter that uses blob conditional writes for create-if-absent leases.
 - `google.golang.org/protobuf`: protobuf marshaling and generated code runtime.

@@ -27,7 +27,7 @@ store = OpenDALStore(operator)
 ```go
 import (
     "github.com/apache/opendal-go-services/fs"
-    opendal "github.com/apache/opendal/bindings/go"
+    opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
     "github.com/jim-technologies/temporaless/core/go/storage"
 )
 

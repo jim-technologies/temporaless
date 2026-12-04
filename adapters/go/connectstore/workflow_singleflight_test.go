@@ -8,11 +8,11 @@ import (
 	"testing"
 
 	"github.com/apache/opendal-go-services/fs"
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/jim-technologies/temporaless/adapters/go/connectstore"
 	"github.com/jim-technologies/temporaless/adapters/go/gocdkclaims"
 	"github.com/jim-technologies/temporaless/core/go/storage"
 	"github.com/jim-technologies/temporaless/core/go/workflow"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"gocloud.dev/blob/fileblob"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )

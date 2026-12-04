@@ -13,10 +13,10 @@ import (
 
 	"buf.build/go/protovalidate"
 	"github.com/apache/opendal-go-services/fs"
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/jim-technologies/temporaless/adapters/go/gocdkclaims"
 	temporalessv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"gocloud.dev/blob/fileblob"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"

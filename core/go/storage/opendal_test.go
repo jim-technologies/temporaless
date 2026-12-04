@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/apache/opendal-go-services/fs"
-	opendal "github.com/apache/opendal/bindings/go"
 	temporalessv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"google.golang.org/protobuf/types/known/wrapperspb"

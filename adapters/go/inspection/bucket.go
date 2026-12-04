@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	opendal "github.com/apache/opendal/bindings/go"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
 )
 
 // Bucket is the read-only object access inspection needs beyond the point

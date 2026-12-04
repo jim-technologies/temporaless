@@ -35,6 +35,9 @@ lockstep policy.
 ### Security
 
 - Harden console JWT key selection, key refresh, and loopback browser origins.
+- Correct OpenDAL's native result buffers for filesystem and object-store
+  listing metadata. Import the Go binding from Temporaless when constructing
+  the operator, and use Apache's existing filesystem or S3 scheme.
 - Update gRPC-Go to 1.85.0, Rust `rustix` to 1.1.6, and the console's
   transitive DOMPurify to a patched version. The console image builds with
   Go 1.27.4.

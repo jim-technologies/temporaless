@@ -18,7 +18,7 @@ Swap the OpenDAL `fs` scheme for a cloud one. Atomic write semantics — importa
 ```go
 import (
     s3 "github.com/apache/opendal-go-services/s3"
-    opendal "github.com/apache/opendal/bindings/go"
+    opendal "github.com/jim-technologies/temporaless/third_party/opendal-go"
     "github.com/jim-technologies/temporaless/core/go/storage"
 )
 
