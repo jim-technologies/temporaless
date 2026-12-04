@@ -313,6 +313,7 @@ func TestConsoleExposesOnlyReadMethods(t *testing.T) {
 	want := []string{
 		terminalName + ".Get",
 		terminalName + ".ListSources",
+		terminalName + ".Stream",
 		inspectionService + ".DescribeRun",
 		inspectionService + ".GetInspectionCapabilities",
 		inspectionService + ".ListNamespaces",

@@ -78,12 +78,14 @@ func run(ctx context.Context, args []string, stderr io.Writer, release func(*slo
 	}
 	server := &http.Server{
 		Handler:           accessLog(logger, console.handler),
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    64 << 10,
 	}
+	defer func() { _ = server.Close() }()
 	errs := make(chan error, 2)
 	go func() { errs <- server.Serve(listener) }()
 	if address := config.GetGrpcListen(); address != "" {
@@ -107,10 +109,21 @@ func run(ctx context.Context, args []string, stderr io.Writer, release func(*slo
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	console.invariant.GracefulStop()
+	nativeStopped := make(chan struct{})
+	go func() {
+		console.invariant.GracefulStop()
+		close(nativeStopped)
+	}()
 	if err := server.Shutdown(shutdown); err != nil {
+		console.invariant.Stop()
 		logger.Error("shutdown", "error", err)
 		return 1
+	}
+	select {
+	case <-nativeStopped:
+	case <-shutdown.Done():
+		console.invariant.Stop()
+		logger.Warn("native gRPC shutdown deadline reached")
 	}
 	return 0
 }
@@ -136,6 +149,14 @@ func (recorder *statusRecorder) WriteHeader(status int) {
 	recorder.status = status
 	recorder.ResponseWriter.WriteHeader(status)
 }
+
+func (recorder *statusRecorder) Unwrap() http.ResponseWriter { return recorder.ResponseWriter }
+
+func (recorder *statusRecorder) FlushError() error {
+	return http.NewResponseController(recorder.ResponseWriter).Flush()
+}
+
+func (recorder *statusRecorder) Flush() { _ = recorder.FlushError() }
 
 // accessLog records one structured line per API request. Static assets and
 // probes are not logged; nothing about the request body or credentials is.

@@ -29,14 +29,14 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// TerminalService is the read-only TerminalService facade. It answers Get and
-// ListSources only; every write, stream, and AI RPC is the generated
-// Unimplemented response.
+// TerminalService is the read-only TerminalService facade. Get and ListSources
+// expose the console's sources, and Stream observes one run summary.
 type TerminalService struct {
 	terminalv1.UnimplementedTerminalServiceServer
 
 	inspection inspectionv1.RunInspectionServiceServer
 	now        func() time.Time
+	watches    chan struct{}
 	// zones caches loaded time zones by name; only valid IANA names are
 	// stored, so it holds at most the zone database.
 	zones sync.Map
@@ -51,7 +51,7 @@ func NewTerminalService(inspection inspectionv1.RunInspectionServiceServer, now 
 	if now == nil {
 		now = time.Now
 	}
-	return &TerminalService{inspection: inspection, now: now}
+	return &TerminalService{inspection: inspection, now: now, watches: make(chan struct{}, maxRunWatches)}
 }
 
 // Source IDs served by the facade.
@@ -96,7 +96,7 @@ func (service *TerminalService) ListSources(context.Context, *terminalv1.ListSou
 			Params: []*terminalv1.SourceParam{store, namespace, param("workflow_id", "Workflow ID whose runs to list.", true), pageToken, tz}, Tags: tags},
 		{Id: SourceWakes, Name: "Scheduled wakes", Description: "SCHEDULED durable timers from the due ledger, with ledger agreement and lateness.", Shape: terminalv1.Shape_SHAPE_RECORD_SET,
 			Params: []*terminalv1.SourceParam{store, namespace, overdue, pageToken, tz}, Tags: tags},
-		{Id: SourceRunSummary, Name: "Run summary", Description: "Status, derived sub-state, timing, and record counts for one run.", Shape: terminalv1.Shape_SHAPE_OBJECT, Params: timedRun, Tags: tags},
+		{Id: SourceRunSummary, Name: "Run summary", Description: "Status, derived sub-state, timing, and record counts for one run.", Shape: terminalv1.Shape_SHAPE_OBJECT, Streamable: true, Params: timedRun, Tags: tags},
 		{Id: SourceRunPending, Name: "Pending", Description: "Retrying activities, scheduled timers, and held claims of one run.", Shape: terminalv1.Shape_SHAPE_TABLE, Params: timedRun, Tags: tags},
 		{Id: SourceRunHistory, Name: "History", Description: "History derived from one run's record timestamps; evidence, not a journal.", Shape: terminalv1.Shape_SHAPE_EVENTS, Params: timedRun, Tags: tags},
 		{Id: SourceRunCompact, Name: "History by boundary", Description: "One row per activity, timer, event, and claim of one run.", Shape: terminalv1.Shape_SHAPE_TABLE, Params: timedRun, Tags: tags},
@@ -452,20 +452,13 @@ func (service *TerminalService) run(ctx context.Context, sourceID string, params
 	if unselected(params, "store", "namespace", "workflow_id", "run_id") {
 		return emptyRun(sourceID), nil
 	}
-	description, err := service.inspection.DescribeRun(ctx, &inspectionv1.DescribeRunRequest{
-		Store: params["store"],
-		Key: &temporalessv1.WorkflowKey{
-			Namespace:  params["namespace"],
-			WorkflowId: params["workflow_id"],
-			RunId:      params["run_id"],
-		},
-	})
+	description, err := service.inspection.DescribeRun(ctx, describeRequest(params))
 	if err != nil {
 		return nil, err
 	}
 	switch sourceID {
 	case SourceRunSummary:
-		return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Object{Object: runSummaryObject(params, description, zone)}}, nil
+		return runSummary(params, description, zone), nil
 	case SourceRunPending:
 		return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Table{Table: pendingTable(description, zone)}}, nil
 	case SourceRunHistory:

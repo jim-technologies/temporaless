@@ -15,8 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -132,6 +135,9 @@ func NewJWTVerifier(config JWTConfig, keys KeySource, now func() time.Time) (*JW
 	if config.WorkspaceClaim == "" {
 		config.WorkspaceClaim = "workspace_id"
 	}
+	if config.Leeway < 0 {
+		return nil, errors.New("jwt: leeway must be nonnegative")
+	}
 	if config.Leeway == 0 {
 		config.Leeway = 30 * time.Second
 	}
@@ -148,12 +154,16 @@ func (verifier *JWTVerifier) Authenticate(ctx context.Context, bearer string) (P
 		return Principal{}, fmt.Errorf("%w: malformed token", ErrUnauthenticated)
 	}
 	var header struct {
-		Alg string `json:"alg"`
-		Kid string `json:"kid"`
-		Typ string `json:"typ"`
+		Alg  string          `json:"alg"`
+		Kid  string          `json:"kid"`
+		Crit json.RawMessage `json:"crit"`
+		B64  *bool           `json:"b64"`
 	}
 	if err := decodeSegment(parts[0], &header); err != nil {
 		return Principal{}, fmt.Errorf("%w: header: %w", ErrUnauthenticated, err)
+	}
+	if (header.Alg != "ES256" && header.Alg != "RS256") || len(header.Crit) != 0 || (header.B64 != nil && !*header.B64) {
+		return Principal{}, fmt.Errorf("%w: unsupported protected header", ErrUnauthenticated)
 	}
 	key, err := verifier.keys.Key(ctx, header.Kid)
 	if err != nil {
@@ -194,8 +204,11 @@ func (verifier *JWTVerifier) Authenticate(ctx context.Context, bearer string) (P
 	if !ok || !now.Before(expires.Add(verifier.config.Leeway)) {
 		return Principal{}, fmt.Errorf("%w: expired", ErrUnauthenticated)
 	}
-	if notBefore, ok := numericDate(claims["nbf"]); ok && now.Add(verifier.config.Leeway).Before(notBefore) {
-		return Principal{}, fmt.Errorf("%w: not yet valid", ErrUnauthenticated)
+	if value, present := claims["nbf"]; present {
+		notBefore, ok := numericDate(value)
+		if !ok || now.Add(verifier.config.Leeway).Before(notBefore) {
+			return Principal{}, fmt.Errorf("%w: invalid not-before time", ErrUnauthenticated)
+		}
 	}
 	subject, _ := claims[verifier.config.SubjectClaim].(string)
 	workspace, _ := claims[verifier.config.WorkspaceClaim].(string)
@@ -218,26 +231,32 @@ func audienceContains(value any, audience string) bool {
 	case string:
 		return typed == audience
 	case []any:
+		matched := false
 		for _, item := range typed {
-			if item == audience {
-				return true
+			value, ok := item.(string)
+			if !ok {
+				return false
 			}
+			matched = matched || value == audience
 		}
+		return matched
 	}
 	return false
 }
 
 func numericDate(value any) (time.Time, bool) {
 	seconds, ok := value.(float64)
-	if !ok {
+	// Bound the conversion to UTC years 1–9999.
+	if !ok || !(seconds >= -62135596800 && seconds < 253402300800) {
 		return time.Time{}, false
 	}
-	return time.Unix(int64(seconds), 0), true
+	whole, fraction := math.Modf(seconds)
+	return time.Unix(int64(whole), int64(fraction*float64(time.Second))), true
 }
 
-// JWKS is a KeySource over a JSON Web Key Set read from a URL or a file. A
-// URL is re-fetched at most once per MinRefresh when an unknown key ID
-// arrives (key rotation), and otherwise after MaxAge.
+// JWKS reads a JSON Web Key Set from one URL or file. It refreshes at most
+// once every 30 seconds. Cached keys expire after ten minutes even if a
+// refresh fails.
 type JWKS struct {
 	url        string
 	file       string
@@ -246,10 +265,20 @@ type JWKS struct {
 	minRefresh time.Duration
 	maxAge     time.Duration
 
-	mu      sync.Mutex
-	keys    map[string]crypto.PublicKey
-	fetched time.Time
+	mu        sync.Mutex
+	keys      map[string]crypto.PublicKey
+	fetched   time.Time
+	attempted time.Time
+	refresh   *keyRefresh
 }
+
+type keyRefresh struct {
+	done chan struct{}
+	keys map[string]crypto.PublicKey
+	err  error
+}
+
+const maxJWKSBytes = 1 << 20
 
 // NewJWKS builds a key source. Exactly one of url and file must be set.
 func NewJWKS(url, file string, client *http.Client, now func() time.Time) (*JWKS, error) {
@@ -257,7 +286,12 @@ func NewJWKS(url, file string, client *http.Client, now func() time.Time) (*JWKS
 		return nil, errors.New("jwks: set exactly one of url and file")
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second}
+		client = &http.Client{
+			Timeout: 5 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	if now == nil {
 		now = time.Now
@@ -268,37 +302,60 @@ func NewJWKS(url, file string, client *http.Client, now func() time.Time) (*JWKS
 // Key implements KeySource.
 func (jwks *JWKS) Key(ctx context.Context, keyID string) (crypto.PublicKey, error) {
 	jwks.mu.Lock()
-	defer jwks.mu.Unlock()
 	now := jwks.now()
 	key, known := jwks.keys[keyID]
-	stale := jwks.keys == nil || now.Sub(jwks.fetched) > jwks.maxAge
-	if known && !stale {
+	if known && now.Before(jwks.fetched.Add(jwks.maxAge)) {
+		jwks.mu.Unlock()
 		return key, nil
 	}
-	if !stale && now.Sub(jwks.fetched) < jwks.minRefresh {
-		return nil, errors.New("unknown key id")
+	refresh := jwks.refresh
+	if refresh == nil {
+		if !jwks.attempted.IsZero() && now.Before(jwks.attempted.Add(jwks.minRefresh)) {
+			jwks.mu.Unlock()
+			return nil, errors.New("verification key unavailable during refresh cooldown")
+		}
+		refresh = &keyRefresh{done: make(chan struct{})}
+		jwks.refresh, jwks.attempted = refresh, now
+		go jwks.refreshKeys(refresh)
 	}
-	keys, err := jwks.load(ctx)
-	if err != nil {
-		if known {
+	jwks.mu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-refresh.done:
+		if refresh.err != nil {
+			return nil, refresh.err
+		}
+		if key, ok := refresh.keys[keyID]; ok {
 			return key, nil
 		}
-		return nil, err
+		return nil, errors.New("unknown key id")
 	}
-	jwks.keys, jwks.fetched = keys, now
-	if key, ok := keys[keyID]; ok {
-		return key, nil
+}
+
+func (jwks *JWKS) refreshKeys(refresh *keyRefresh) {
+	// A caller disconnecting must not abort the refresh its peers share.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	refresh.keys, refresh.err = jwks.load(ctx)
+	jwks.mu.Lock()
+	if refresh.err == nil {
+		jwks.keys, jwks.fetched = refresh.keys, jwks.now()
 	}
-	return nil, errors.New("unknown key id")
+	jwks.refresh = nil
+	close(refresh.done)
+	jwks.mu.Unlock()
 }
 
 func (jwks *JWKS) load(ctx context.Context) (map[string]crypto.PublicKey, error) {
-	var data []byte
+	var source io.ReadCloser
 	if jwks.file != "" {
-		var err error
-		if data, err = os.ReadFile(jwks.file); err != nil {
+		file, err := os.Open(jwks.file)
+		if err != nil {
 			return nil, err
 		}
+		source = file
 	} else {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, jwks.url, nil)
 		if err != nil {
@@ -308,29 +365,37 @@ func (jwks *JWKS) load(ctx context.Context) (map[string]crypto.PublicKey, error)
 		if err != nil {
 			return nil, err
 		}
-		defer response.Body.Close()
 		if response.StatusCode != http.StatusOK {
+			_ = response.Body.Close()
 			return nil, fmt.Errorf("jwks fetch: HTTP %d", response.StatusCode)
 		}
-		if data, err = io.ReadAll(io.LimitReader(response.Body, 1<<20)); err != nil {
-			return nil, err
-		}
+		source = response.Body
+	}
+	defer source.Close()
+	data, err := io.ReadAll(io.LimitReader(source, maxJWKSBytes+1))
+	if err != nil {
+		return nil, err
 	}
 	return ParseJWKS(data)
 }
 
 // ParseJWKS decodes the EC P-256 and RSA signing keys of a JSON Web Key Set.
 func ParseJWKS(data []byte) (map[string]crypto.PublicKey, error) {
+	if len(data) > maxJWKSBytes {
+		return nil, errors.New("jwks: key set exceeds size limit")
+	}
 	var set struct {
 		Keys []struct {
-			Kty string `json:"kty"`
-			Kid string `json:"kid"`
-			Use string `json:"use"`
-			Crv string `json:"crv"`
-			X   string `json:"x"`
-			Y   string `json:"y"`
-			N   string `json:"n"`
-			E   string `json:"e"`
+			Kty    string   `json:"kty"`
+			Kid    string   `json:"kid"`
+			Use    string   `json:"use"`
+			Alg    string   `json:"alg"`
+			KeyOps []string `json:"key_ops"`
+			Crv    string   `json:"crv"`
+			X      string   `json:"x"`
+			Y      string   `json:"y"`
+			N      string   `json:"n"`
+			E      string   `json:"e"`
 		} `json:"keys"`
 	}
 	if err := json.Unmarshal(data, &set); err != nil {
@@ -338,12 +403,13 @@ func ParseJWKS(data []byte) (map[string]crypto.PublicKey, error) {
 	}
 	keys := make(map[string]crypto.PublicKey, len(set.Keys))
 	for _, jwk := range set.Keys {
-		if jwk.Use != "" && jwk.Use != "sig" {
+		if (jwk.Use != "" && jwk.Use != "sig") || (jwk.KeyOps != nil && !slices.Contains(jwk.KeyOps, "verify")) {
 			continue
 		}
+		var signingKey crypto.PublicKey
 		switch jwk.Kty {
 		case "EC":
-			if jwk.Crv != "P-256" {
+			if jwk.Crv != "P-256" || (jwk.Alg != "" && jwk.Alg != "ES256") {
 				continue
 			}
 			x, errX := base64.RawURLEncoding.DecodeString(jwk.X)
@@ -356,8 +422,11 @@ func ParseJWKS(data []byte) (map[string]crypto.PublicKey, error) {
 			if err != nil {
 				return nil, fmt.Errorf("jwks: key %q: %w", jwk.Kid, err)
 			}
-			keys[jwk.Kid] = key
+			signingKey = key
 		case "RSA":
+			if jwk.Alg != "" && jwk.Alg != "RS256" {
+				continue
+			}
 			n, errN := base64.RawURLEncoding.DecodeString(jwk.N)
 			e, errE := base64.RawURLEncoding.DecodeString(jwk.E)
 			if errN != nil || errE != nil || len(e) == 0 || len(e) > 4 {
@@ -368,11 +437,17 @@ func ParseJWKS(data []byte) (map[string]crypto.PublicKey, error) {
 				exponent = exponent<<8 | int(b)
 			}
 			key := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: exponent}
-			if key.N.BitLen() < 2048 {
-				return nil, fmt.Errorf("jwks: key %q is shorter than 2048 bits", jwk.Kid)
+			if key.N.BitLen() < 2048 || key.N.BitLen() > 8192 || key.E < 3 || key.E > math.MaxInt32 || key.E%2 == 0 {
+				return nil, fmt.Errorf("jwks: key %q has unsupported RSA parameters", jwk.Kid)
 			}
-			keys[jwk.Kid] = key
+			signingKey = key
+		default:
+			continue
 		}
+		if _, exists := keys[jwk.Kid]; exists {
+			return nil, fmt.Errorf("jwks: duplicate signing key id %q", jwk.Kid)
+		}
+		keys[jwk.Kid] = signingKey
 	}
 	if len(keys) == 0 {
 		return nil, errors.New("jwks: no usable signing keys")
@@ -397,8 +472,10 @@ type OpenFGA struct {
 	cacheTTL time.Duration
 
 	mu    sync.Mutex
-	cache map[string]cachedDecision
+	cache map[authorizationTuple]cachedDecision
 }
+
+type authorizationTuple struct{ user, relation, object string }
 
 type cachedDecision struct {
 	allowed bool
@@ -444,13 +521,13 @@ func NewOpenFGA(config OpenFGAConfig, client *http.Client, now func() time.Time)
 	}
 	return &OpenFGA{
 		apiURL: strings.TrimRight(config.APIURL, "/"), storeID: config.StoreID, modelID: config.AuthorizationModelID,
-		token: token, client: client, now: now, cacheTTL: ttl, cache: map[string]cachedDecision{},
+		token: token, client: client, now: now, cacheTTL: ttl, cache: map[authorizationTuple]cachedDecision{},
 	}, nil
 }
 
 // Check implements Authorizer. Any failure to reach OpenFGA denies.
 func (fga *OpenFGA) Check(ctx context.Context, user, relation, object string) (bool, error) {
-	cacheKey := user + "\x00" + relation + "\x00" + object
+	cacheKey := authorizationTuple{user: user, relation: relation, object: object}
 	now := fga.now()
 	fga.mu.Lock()
 	if decision, ok := fga.cache[cacheKey]; ok && now.Before(decision.expires) {
@@ -491,7 +568,7 @@ func (fga *OpenFGA) Check(ctx context.Context, user, relation, object string) (b
 	}
 	fga.mu.Lock()
 	if len(fga.cache) > 10000 {
-		fga.cache = map[string]cachedDecision{}
+		fga.cache = map[authorizationTuple]cachedDecision{}
 	}
 	fga.cache[cacheKey] = cachedDecision{allowed: decision.Allowed, expires: now.Add(fga.cacheTTL)}
 	fga.mu.Unlock()
@@ -641,17 +718,12 @@ func (tokens *MACPageTokens) mac(ctx context.Context, binding string, body []byt
 // bearer and places the principal in the request context, or answers 401.
 func RequireBearer(authenticator Authenticator, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		bearer, ok := bearerToken(r.Header.Get("Authorization"))
-		if !ok {
-			unauthorized(w)
-			return
-		}
-		principal, err := authenticator.Authenticate(r.Context(), bearer)
+		ctx, err := authenticate(r.Context(), authenticator, r.Header.Values("Authorization"))
 		if err != nil {
 			unauthorized(w)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), principal)))
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -660,6 +732,37 @@ func RequireBearer(authenticator Authenticator, next http.Handler) http.Handler 
 func LoopbackPrincipal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), Principal{Subject: "loopback", Unscoped: true})))
+	})
+}
+
+// Reject remote browser origins and DNS-rebound hostnames at the loopback
+// API boundary. The listener's loopback binding remains the network boundary.
+func loopbackAPI(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		address := host
+		if strings.HasPrefix(address, "[") && strings.HasSuffix(address, "]") {
+			address = address[1 : len(address)-1]
+		}
+		ip, _ := netip.ParseAddr(address)
+		if !ip.IsLoopback() && !strings.EqualFold(host, "localhost") {
+			http.Error(w, "loopback host required", http.StatusForbidden)
+			return
+		}
+		if origins := r.Header.Values("Origin"); len(origins) != 0 {
+			scheme := "http"
+			if r.TLS != nil {
+				scheme = "https"
+			}
+			if len(origins) != 1 || !strings.EqualFold(origins[0], scheme+"://"+r.Host) {
+				http.Error(w, "loopback origin required", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -682,25 +785,55 @@ func bearerToken(header string) (string, bool) {
 // authorization metadata. Calls that already carry a principal (the HTTP
 // projection, authenticated by RequireBearer) pass through.
 func UnaryAuthentication(authenticator Authenticator) grpc.UnaryServerInterceptor {
-	return func(ctx context.Context, request any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if _, ok := PrincipalFrom(ctx); ok {
-			return handler(ctx, request)
-		}
-		if authenticator == nil {
-			return nil, status.Error(codes.Unauthenticated, "a valid bearer token is required")
-		}
-		values := metadata.ValueFromIncomingContext(ctx, "authorization")
-		if len(values) != 1 {
-			return nil, status.Error(codes.Unauthenticated, "a valid bearer token is required")
-		}
-		bearer, ok := bearerToken(values[0])
-		if !ok {
-			return nil, status.Error(codes.Unauthenticated, "a valid bearer token is required")
-		}
-		principal, err := authenticator.Authenticate(ctx, bearer)
+	return func(ctx context.Context, request any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		ctx, err := authenticateRPC(ctx, authenticator)
 		if err != nil {
-			return nil, status.Error(codes.Unauthenticated, "a valid bearer token is required")
+			return nil, err
 		}
-		return handler(WithPrincipal(ctx, principal), request)
+		return handler(ctx, request)
 	}
+}
+
+// StreamAuthentication applies the same principal boundary to streaming RPCs.
+func StreamAuthentication(authenticator Authenticator) grpc.StreamServerInterceptor {
+	return func(srv any, stream grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+		ctx, err := authenticateRPC(stream.Context(), authenticator)
+		if err != nil {
+			return err
+		}
+		return handler(srv, authenticatedStream{ServerStream: stream, ctx: ctx})
+	}
+}
+
+type authenticatedStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (stream authenticatedStream) Context() context.Context { return stream.ctx }
+
+func authenticateRPC(ctx context.Context, authenticator Authenticator) (context.Context, error) {
+	if _, ok := PrincipalFrom(ctx); ok {
+		return ctx, nil
+	}
+	ctx, err := authenticate(ctx, authenticator, metadata.ValueFromIncomingContext(ctx, "authorization"))
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "a valid bearer token is required")
+	}
+	return ctx, nil
+}
+
+func authenticate(ctx context.Context, authenticator Authenticator, values []string) (context.Context, error) {
+	if authenticator == nil || len(values) != 1 {
+		return nil, ErrUnauthenticated
+	}
+	bearer, ok := bearerToken(values[0])
+	if !ok {
+		return nil, ErrUnauthenticated
+	}
+	principal, err := authenticator.Authenticate(ctx, bearer)
+	if err != nil {
+		return nil, err
+	}
+	return WithPrincipal(ctx, principal), nil
 }

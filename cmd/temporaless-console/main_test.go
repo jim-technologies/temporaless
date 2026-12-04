@@ -27,6 +27,23 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func TestAccessLogPreservesFlush(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	handler := accessLog(slog.New(slog.NewTextHandler(io.Discard, nil)), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if _, ok := w.(http.Flusher); !ok {
+			t.Error("missing Flusher on logged response")
+		}
+		_, _ = w.Write([]byte("event: message\ndata: {}\n\n"))
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+		}
+	}))
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/mcp", nil))
+	if !recorder.Flushed {
+		t.Fatal("stream data was not flushed")
+	}
+}
+
 func writeTemp(t *testing.T, dir, name, content string) string {
 	t.Helper()
 	path := filepath.Join(dir, name)

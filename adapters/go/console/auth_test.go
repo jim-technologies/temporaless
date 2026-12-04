@@ -169,6 +169,8 @@ func TestJWTVerifier(t *testing.T) {
 		{"expired", ec.token(t, "ES256", claims(map[string]any{"exp": float64(clockNow.Add(-time.Minute).Unix())})), ""},
 		{"missing expiry", ec.token(t, "ES256", claims(map[string]any{"exp": nil})), ""},
 		{"not yet valid", ec.token(t, "ES256", claims(map[string]any{"nbf": float64(clockNow.Add(time.Minute).Unix())})), ""},
+		{"malformed not-before", ec.token(t, "ES256", claims(map[string]any{"nbf": "later"})), ""},
+		{"mixed audience types", ec.token(t, "ES256", claims(map[string]any{"aud": []any{"temporaless-console", true}})), ""},
 		{"missing workspace", ec.token(t, "ES256", claims(map[string]any{"workspace_id": nil})), ""},
 		{"algorithm mismatch", ec.token(t, "RS256", claims(nil)), ""},
 		{"alg none", unsigned(), ""},
@@ -230,6 +232,101 @@ func TestJWKSURLRefreshesOnRotation(t *testing.T) {
 	}
 	if got := fetches.Load(); got != 2 {
 		t.Fatalf("fetches = %d, want 2", got)
+	}
+}
+
+func TestExpiredJWKSFailsClosedAndBoundsRetries(t *testing.T) {
+	key := newECSigner(t, "k1")
+	bundle := jwks(t, key)
+	var fetches atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if fetches.Add(1) == 1 {
+			_, _ = w.Write(bundle)
+			return
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	now := clockNow
+	source, err := console.NewJWKS(server.URL, "", server.Client(), func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := source.Key(ctx, key.kid); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(10 * time.Minute)
+	for range 3 {
+		if _, err := source.Key(ctx, key.kid); err == nil {
+			t.Fatal("expired verification key was reused")
+		}
+	}
+	if got := fetches.Load(); got != 2 {
+		t.Fatalf("fetches = %d, want initial load and one failed refresh", got)
+	}
+}
+
+func TestJWKSRefreshSurvivesFirstCallerCancellation(t *testing.T) {
+	key := newECSigner(t, "k1")
+	bundle := jwks(t, key)
+	fetchStarted := make(chan struct{}, 1)
+	release := make(chan struct{}, 1)
+	var fetches atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetches.Add(1)
+		fetchStarted <- struct{}{}
+		select {
+		case <-release:
+			_, _ = w.Write(bundle)
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	source, err := console.NewJWKS(server.URL, "", server.Client(), fixedNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline, stop := context.WithTimeout(t.Context(), 2*time.Second)
+	defer stop()
+	first, cancel := context.WithCancel(deadline)
+	defer cancel()
+	firstErr := make(chan error, 1)
+	go func() {
+		_, err := source.Key(first, key.kid)
+		firstErr <- err
+	}()
+	select {
+	case <-fetchStarted:
+	case <-deadline.Done():
+		t.Fatal("JWKS request did not start")
+	}
+	cancel()
+	err = <-firstErr
+	release <- struct{}{}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled caller returned %v", err)
+	}
+	if _, err := source.Key(deadline, key.kid); err != nil {
+		t.Fatalf("second caller could not use the shared refresh: %v", err)
+	}
+	if got := fetches.Load(); got != 1 {
+		t.Fatalf("fetches = %d, want one shared fetch", got)
+	}
+}
+
+func TestJWKSRejectsAmbiguousAndOversizedSets(t *testing.T) {
+	key := newECSigner(t, "k1")
+	sets := map[string][]byte{
+		"duplicate signing key ID": jwks(t, key, newECSigner(t, "k1")),
+		"oversized valid JSON":     append(jwks(t, key), strings.Repeat(" ", 1<<20)...),
+	}
+	for name, set := range sets {
+		t.Run(name, func(t *testing.T) {
+			if _, err := console.ParseJWKS(set); err == nil {
+				t.Fatal("invalid verification set was accepted")
+			}
+		})
 	}
 }
 

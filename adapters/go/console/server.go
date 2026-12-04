@@ -55,14 +55,13 @@ func DescriptorSet() ([]byte, error) {
 	return proto.MarshalOptions{Deterministic: true}.Marshal(merged)
 }
 
-// ProjectedMethods lists the only methods the HTTP, MCP, and CLI projections
-// expose. Everything else on the terminal contract (streams, AI, actions) is
-// absent there and answers Unimplemented over native gRPC.
+// ProjectedMethods lists the methods the HTTP, MCP, and CLI projections expose.
 func ProjectedMethods() []string {
 	terminal := terminalv1.TerminalService_ServiceDesc.ServiceName
 	return []string{
 		inspectionv1.RunInspectionService_ServiceDesc.ServiceName + ".*",
 		terminal + ".Get",
+		terminal + ".Stream",
 		terminal + ".ListSources",
 	}
 }
@@ -81,12 +80,19 @@ func NewInvariantServer(inspection inspectionv1.RunInspectionServiceServer, term
 	}
 	server.Include(ProjectedMethods()...)
 	server.SetMaxUnaryRequestBytes(64 << 10)
+	server.SetMaxStreamRequestBytes(64 << 10)
 	server.Use(UnaryAuthentication(authenticator))
+	server.UseStream(StreamAuthentication(authenticator))
 	validation, err := invariant.Validation()
 	if err != nil {
 		return nil, err
 	}
 	server.Use(validation)
+	streamValidation, err := invariant.ValidationStream()
+	if err != nil {
+		return nil, err
+	}
+	server.UseStream(streamValidation)
 	inspectionv1.RegisterRunInspectionServiceServer(server, inspection)
 	terminalv1.RegisterTerminalServiceServer(server, terminal)
 	return server, nil
@@ -120,7 +126,7 @@ func Handler(options HandlerOptions) (http.Handler, error) {
 	if options.API == nil {
 		return nil, errors.New("console: API handler is required")
 	}
-	api := LoopbackPrincipal(options.API)
+	api := loopbackAPI(LoopbackPrincipal(options.API))
 	authMode := "loopback"
 	if options.Authenticator != nil {
 		api = RequireBearer(options.Authenticator, options.API)
@@ -141,6 +147,8 @@ func Handler(options HandlerOptions) (http.Handler, error) {
 	})
 	// Every POST is an API call: Connect/HTTP methods and MCP (POST /mcp).
 	mux.Handle("POST /", noStore(api))
+	mux.Handle("GET /mcp", noStore(api))
+	mux.Handle("DELETE /mcp", noStore(api))
 	mux.Handle("GET /__invariant/", noStore(api))
 	mux.Handle("GET /", uiHandler(options.Assets))
 	return securityHeaders(mux), nil
