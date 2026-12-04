@@ -175,6 +175,13 @@ def temporaless_requirements(pyproject: dict[str, Any]) -> dict[str, str]:
     return found
 
 
+def matches_git_lock(source: object, repository: str, sha: str | None) -> bool:
+    return sha is not None and source in tuple(
+        template.format(repository=repository, sha=sha)
+        for template in NPM_LOCKED_GIT_SOURCES
+    )
+
+
 def console_ui_errors(root_package: dict[str, Any]) -> list[str]:
     """Check the console UI host's pins against the vendored contract."""
     errors: list[str] = []
@@ -225,16 +232,10 @@ def console_ui_errors(root_package: dict[str, Any]) -> list[str]:
     if not isinstance(locked, dict):
         errors.append(f"{lock_path} is missing node_modules/{DASHBOARD_PACKAGE}")
         return errors
-    expected_source = (
-        NPM_LOCKED_GIT_SOURCES[1].format(repository=DASHBOARD_REPOSITORY, sha=sha)
-        if sha is not None
-        else None
-    )
-    if locked.get("resolved") != expected_source:
+    if not matches_git_lock(locked.get("resolved"), DASHBOARD_REPOSITORY, sha):
         errors.append(
             f"{lock_path} locked {DASHBOARD_PACKAGE} source is "
-            f"{locked.get('resolved')!r}; expected {expected_source!r} "
-            "(the form npm install writes)"
+            f"{locked.get('resolved')!r}; expected the public repository pinned to {sha}"
         )
     integrity = locked.get("integrity")
     if not isinstance(integrity, str) or not integrity.startswith("sha512-"):
@@ -305,13 +306,8 @@ def main() -> int:
     if not isinstance(locked_invariant, dict):
         errors.append(f"package-lock.json is missing node_modules/{INVARIANT_PACKAGE}")
     else:
-        expected_locked_sources = {
-            source.format(repository=INVARIANT_REPOSITORY, sha=invariant_sha)
-            for source in NPM_LOCKED_GIT_SOURCES
-        }
-        if (
-            invariant_sha is None
-            or locked_invariant.get("resolved") not in expected_locked_sources
+        if not matches_git_lock(
+            locked_invariant.get("resolved"), INVARIANT_REPOSITORY, invariant_sha
         ):
             errors.append(
                 f"package-lock.json locked {INVARIANT_PACKAGE} source is "
