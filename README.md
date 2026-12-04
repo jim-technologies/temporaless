@@ -80,7 +80,10 @@ Runtime requests that enable it are refused.
 | [`examples/`](examples) | Runnable service and workflow compositions |
 
 Workflow packages are the business layer. Adapters translate at the boundary,
-and commands wire the dependencies. The
+and commands wire the dependencies. Use the [console](docs/console.md) to
+inspect stored runs, history, and pending work. Its
+[run observation API](docs/console.md#observe-a-run) streams summaries for a
+selected run. The
 [documentation map](docs/README.md) links production guides, backend contracts,
 the SDK matrix, and operator tools.
 
