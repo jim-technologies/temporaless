@@ -483,23 +483,15 @@ impl Dispatcher {
         );
     }
 
-    /// Look up the handler for `method`, type-check `req` against the
-    /// handler's request type, and spawn the work as a tokio task.
+    /// Submit a request for a registered method.
     ///
-    /// When [`DispatcherOptions::max_inflight`] is set, awaits a
-    /// semaphore permit before spawning — natural backpressure for bursty
-    /// callers. Two escape hatches while awaiting: the dispatcher
-    /// beginning [`shutdown`](Self::shutdown) (returns
-    /// [`DispatchError::ShuttingDown`]) or the awaiter itself being
-    /// cancelled. With `max_inflight == 0` the call returns as soon as
-    /// the task is spawned.
+    /// The in-process queue spawns a Tokio task and reports handler errors
+    /// through [`DispatcherOptions::on_error`]. A positive
+    /// [`v1::DispatchOptions::max_inflight`] waits for a concurrency permit
+    /// before spawning. Shutdown or caller cancellation ends the wait.
     ///
-    /// Returns an error ONLY for the pre-dispatch failures
-    /// ([`DispatchError`]) — handler errors flow through
-    /// [`DispatcherOptions::on_error`].
-    ///
-    /// Must be called from within a tokio runtime (otherwise `spawn` will
-    /// panic).
+    /// For an external queue, success acknowledges submission. The
+    /// consumer decodes the request and runs the handler with [`Self::invoke`].
     pub async fn do_async<Req>(&self, method: &str, req: Req) -> Result<(), DispatchError>
     where
         Req: Message + Send + 'static,

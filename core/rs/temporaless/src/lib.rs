@@ -6,8 +6,8 @@
 
 //! Experimental Temporaless SDK for Rust.
 //!
-//! Use [`OpenDALStore`](storage::OpenDALStore) for canonical point records,
-//! [`run`](workflow::run) and [`execute_activity`](workflow::execute_activity)
+//! Use [`OpenDALStore`] for canonical point records,
+//! [`run`] and [`execute_activity`]
 //! for async replay, and [`dispatch`] for in-process invocation.
 //! The SDK uses the native `opendal` crate and shared v2 protobuf records.
 //!
