@@ -1,16 +1,8 @@
 # SDKs
 
-Temporaless ships three runtime SDKs that share the same wire format: Go,
-Python, and Rust. It also ships a TypeScript SDK with generated protobuf
-types, ConnectRPC store/query clients, and an optional invariantprotocol
-projection subpath.
-
-This page documents:
-
-1. The compatibility invariant (what "shares the same wire format" means).
-2. The user-facing surfaces, side by side.
-3. What each runtime SDK ships today vs. what's still on the runway.
-4. What the TypeScript package provides.
+Go and async Python provide the full runtime. Rust shares the wire format
+and supports basic replay. TypeScript provides generated protobuf clients,
+ConnectRPC store and query adapters, and an Invariant Protocol projection.
 
 ## Compatibility invariant
 
@@ -44,23 +36,11 @@ framework's `build.rs` enables this for generated types via
 test/example types, `impl Name { const NAME = "..."; const PACKAGE = "...";
 }` is one line.
 
-This means:
-
-- A workflow that runs in Python and writes its `WorkflowRecord` can be
-  read AND replayed by Rust or Go without re-encoding — same `workflow_type`
-  string and same IDs ⇒ the runtime returns the stored result on the receiving
-  side.
-- A workflow that runs partially in Python, crashes, and is resumed by a
-  Go worker re-reading the same bucket completes cleanly — same ids, same
-  shape, same replay.
-- Inspector tooling written in any SDK or TypeScript client works against any
-  exposed `RecordStoreService` / `RecordQueryService`.
-
-The cross-language replay test
-(`rust_replays_python_authored_workflow_record` in
-`core/rs/temporaless/tests/interop.rs`) pre-seeds a `WorkflowRecord` with
-the canonical Python-style `workflow_type` and asserts the Rust runtime
-replays it without `WorkflowConflict`.
+Go, Python, and Rust can replay a compatible terminal record without
+re-encoding it. Resuming pending work also requires a compatible handler
+and a runtime that implements every boundary used by the run. The
+[interoperability test](../core/rs/temporaless/tests/interop.rs) exercises
+terminal replay in Rust from a Python-shaped record.
 
 ## Surface comparison
 
@@ -165,42 +145,28 @@ CLI, HTTP/Connect, and descriptor-backed tool catalogs. It is for clients,
 inspectors, dashboards, and application services that need the canonical RPC
 contract without executing workflows locally.
 
-## Install from Git
+## Install Python adapters from Git
 
-Git is the only distribution channel for Temporaless-owned packages; they are
-not published to PyPI, the npm registry, crates.io, or another language
-registry. Install every SDK directly from the same immutable Git revision:
+Use the [Git install commands](../README.md#install-from-git) for the SDKs.
+Each Python adapter pins the matching core version. Give pip both Git
+requirements in the same command or install the matching core first.
 
 ```sh
-go get github.com/jim-technologies/temporaless@COMMIT_SHA
-pip install "temporaless @ git+https://github.com/jim-technologies/temporaless.git@COMMIT_SHA#subdirectory=core/py"
-npm install --allow-git=all "github:jim-technologies/temporaless#COMMIT_SHA"
+pip install \
+  "temporaless @ git+https://github.com/jim-technologies/temporaless.git@COMMIT_SHA#subdirectory=core/py" \
+  "temporaless-connectworkflow @ git+https://github.com/jim-technologies/temporaless.git@COMMIT_SHA#subdirectory=adapters/py/connectworkflow"
 ```
 
-```toml
-temporaless = { git = "https://github.com/jim-technologies/temporaless.git", rev = "COMMIT_SHA", package = "temporaless" }
-```
+Use the same revision and substitute these locators for other adapters.
 
-Replace `COMMIT_SHA` with the exact revision you deploy so every language uses
-the same immutable source revision.
+| Requirement name | Git subdirectory |
+| --- | --- |
+| `temporaless-cloudevents` | `adapters/py/cloudevents` |
+| `temporaless-indexstore` | `adapters/py/indexstore` |
+| `temporaless-prefectcompat` | `adapters/py/prefectcompat` |
+| `temporaless-temporalcompat` | `adapters/py/temporalcompat` |
 
-All Temporaless packages share the release version in the root `VERSION` file.
-A release has one repository tag, `vX.Y.Z`, which applies to Go, Python core,
-every Python adapter, Rust, and TypeScript together. There are no per-language
-or per-adapter tag streams. Use `make version-set VERSION=X.Y.Z` to prepare a
-new version; the repository gate rejects any manifest, lockfile, dependency
-constraint, or tag that drifts from it.
-
-## Adapter audit
-
-Most adapters ship for both Go and Python. The single-language ones are so by
-design: `prefectcompat` targets a Python-only framework, `scanquery` is a Go
-development scanner, `inspection` and `console` back the Go read-only console, and
-`indexstore` is a Python reference index. Rust ships
-`dispatch` only. Nothing is on the kill list — every adapter has a clear,
-narrow reason to exist (storage RPC, workflow transport, claim coordination,
-record observation, cross-run query, scheduling primitive, compatibility
-target, operations helper).
+## Adapters
 
 | Adapter | Purpose | Go | Python | Rust |
 |---|---|:-:|:-:|:-:|
@@ -239,22 +205,6 @@ because Dagster requires protobuf below version 7.
 The smaller `connectworkflow` transport boundary is also a
 separate uv project so the core replay package does not own ConnectRPC handler
 policy.
-
-## Choosing a language
-
-- **Vendor-bound LLM / quant / ML workflows** — Python. The per-record
-  overhead is dwarfed by network round-trips; you get the full runtime
-  including durable retries, concurrency keys, all the adapters.
-- **High-rate webhook receivers / ingest pipelines** — Go. Same full
-  runtime; ~30× faster than Python at the storage layer.
-- **Rust-native tooling on the bucket** — Rust. Analytics CLIs, MCP
-  servers, inspector dashboards, custom adapters. ~2× faster than Go at
-  the storage layer, and you can author + replay simple workflows today.
-- **Browser/Node clients and inspectors** — TypeScript. Generated protobuf
-  types and ConnectRPC clients for app code; Node-only invariantprotocol
-  projection for MCP/CLI/HTTP tool surfaces. No local workflow replay runtime.
-- **Mixed deployments** — pick per workflow. The wire format is the
-  contract; the SDK is the implementation choice.
 
 ## Versioning the SDKs
 
