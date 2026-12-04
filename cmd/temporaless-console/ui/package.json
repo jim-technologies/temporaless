@@ -14,20 +14,20 @@
   },
   "dependencies": {
     "lightweight-charts": "5.3.0",
-    "maplibre-gl": "6.19.0",
+    "maplibre-gl": "6.20.0",
     "medallion-terminal-core": "github:jim-technologies/medallion-terminal-core#3aecbbf59312a6d24c397cb4ff51efee9ddb201d",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "recharts": "3.11.0"
+    "recharts": "3.11.3"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   },
   "allowScripts": {
     "esbuild": true

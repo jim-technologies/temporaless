@@ -12,7 +12,7 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-extend-exclude = ["tests/gen", "tests/server_gen"]
+extend-exclude = ["tests/gen"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -28,11 +28,10 @@ pythonpath = ["tests/gen"]
 [dependency-groups]
 dev = [
     "connectrpc==0.13.0",
-    # Dagster 1.13.27 is the last release that requires protobuf <7.
-    "dagster==1.13.27",
-    "protobuf==6.33.6",
-    "pytest>=9.1.1",
-    "ruff>=0.16.0",
-    "ty>=0.0.64",
-    "types-protobuf>=6.32.1.20260221,<7",
+    "dagster==1.13.31",
+    "protobuf==7.36.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
+    "types-protobuf>=7.35.1.20261122",
 ]

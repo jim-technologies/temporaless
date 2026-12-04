@@ -142,15 +142,14 @@ def _running_temporaless_server(
 def test_dagster_generated_code_matches_application_proto(tmp_path: Path) -> None:
     source_descriptor = _compile_source_descriptor(tmp_path / "workflow-descriptor.binpb")
     assert workflow_pb2.DESCRIPTOR.serialized_pb == source_descriptor, (
-        "protobuf-6 Dagster fixture is stale; regenerate with "
+        "Dagster application fixture is stale; regenerate with "
         "`buf generate --template adapters/py/dagstercompat/buf.gen.yaml`"
     )
 
 
 def test_real_dagster_job_replays_on_temporaless_server(tmp_path: Path) -> None:
-    # Dagster and Temporaless intentionally stay in incompatible protobuf
-    # environments. The server performs the reciprocal protobuf-7 guard.
-    assert int(google.protobuf.__version__.split(".", 1)[0]) == 6
+    # The client environment proves that only the application contract is needed.
+    assert int(google.protobuf.__version__.split(".", 1)[0]) == 7
     with pytest.raises(ModuleNotFoundError):
         __import__("temporaless")
 

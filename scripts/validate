@@ -79,8 +79,7 @@ if [ "${CI:-}" = "true" ]; then
     core/py/src/buf \
     core/py/src/temporaless/v1 \
     core/ts/src/gen \
-    adapters/py/dagstercompat/tests/gen \
-    adapters/py/dagstercompat/tests/server_gen
+    adapters/py/dagstercompat/tests/gen
   generated_untracked="$(git ls-files --others --exclude-standard -- \
     api \
     core/go/gen \
@@ -90,8 +89,7 @@ if [ "${CI:-}" = "true" ]; then
     core/py/src/buf \
     core/py/src/temporaless/v1 \
     core/ts/src/gen \
-    adapters/py/dagstercompat/tests/gen \
-    adapters/py/dagstercompat/tests/server_gen)"
+    adapters/py/dagstercompat/tests/gen)"
   if [ -n "$generated_untracked" ]; then
     echo "Buf generation produced untracked files:" >&2
     echo "$generated_untracked" >&2
@@ -170,7 +168,7 @@ while read -r project paths <&3; do
       ;;
     adapters/py/dagstercompat)
       uv run --project adapters/py/dagstercompat ty check adapters/py/dagstercompat/tests/test_process_boundary.py --extra-search-path adapters/py/dagstercompat/tests/gen
-      uv run --project core/py ty check adapters/py/dagstercompat/tests/temporaless_server.py --extra-search-path adapters/py/dagstercompat/tests/server_gen
+      uv run --project core/py ty check adapters/py/dagstercompat/tests/temporaless_server.py --extra-search-path adapters/py/dagstercompat/tests/gen
       ;;
     *)
       uv run --project "$project" ty check $paths

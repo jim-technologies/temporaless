@@ -22,12 +22,12 @@
 # Every base image is pinned by tag and digest here, once; update the tag and
 # the digest together. IMAGE_VERSION, IMAGE_REVISION and IMAGE_CREATED set
 # the OCI version, revision and created labels of both runtime stages.
-ARG NODE_IMAGE="node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d"
+ARG NODE_IMAGE="node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5"
 ARG GO_IMAGE="golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d"
 ARG DEBIAN_IMAGE="debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
 ARG DISTROLESS_IMAGE="gcr.io/distroless/base-debian13@sha256:0e48b9bcd868bce9fa872cee10b52961d9e32677823da4bf68eefb44f38e7b9d"
 ARG PYTHON_IMAGE="python:3.14.10-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f"
-ARG UV_IMAGE="ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490"
+ARG UV_IMAGE="ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f"
 
 FROM ${UV_IMAGE} AS uv
 

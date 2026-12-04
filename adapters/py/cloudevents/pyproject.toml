@@ -18,7 +18,7 @@ Repository = "https://github.com/jim-technologies/temporaless"
 Issues = "https://github.com/jim-technologies/temporaless/issues"
 
 [build-system]
-requires = ["hatchling>=1.31.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
@@ -48,9 +48,9 @@ asyncio_default_fixture_loop_scope = "function"
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
-    "pytest-asyncio>=1.4.0",
-    "ruff>=0.16.0",
-    "ty>=0.0.64",
-    "types-protobuf>=7.34.1.20260518",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
+    "types-protobuf>=7.35.1.20261122",
 ]

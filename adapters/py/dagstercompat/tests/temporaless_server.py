@@ -1,4 +1,4 @@
-"""Protobuf-7 Temporaless workflow server for the Dagster boundary proof."""
+"""Isolated Temporaless workflow server for the Dagster boundary proof."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from temporaless.storage import OpenDALStore
 from temporaless.workflow import Options
 from temporaless_connectworkflow import WorkflowMethodWrapOptions, wrap_workflow_method
 
-_SERVER_GEN = Path(__file__).resolve().parent / "server_gen"
-sys.path.insert(0, str(_SERVER_GEN))
+_GENERATED = Path(__file__).resolve().parent / "gen"
+sys.path.insert(0, str(_GENERATED))
 
 from compat.v1 import workflow_connect, workflow_pb2  # noqa: E402
 

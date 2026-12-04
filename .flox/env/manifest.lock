@@ -43,9 +43,9 @@
         "pkg-path": "libffi"
       },
       "nodejs": {
-        "pkg-path": "nodejs",
+        "pkg-path": "nodejs_26",
         "pkg-group": "node",
-        "version": "24.22.2"
+        "version": "26.13.1"
       },
       "python314": {
         "pkg-path": "python314",
@@ -67,8 +67,9 @@
         "version": "0.76.2"
       },
       "uv": {
-        "pkg-path": "uv",
-        "version": "0.13.7"
+        "pkg-path": "flox/uv",
+        "pkg-group": "uv",
+        "version": "0.13.10"
       }
     },
     "vars": {
@@ -348,93 +349,90 @@
       "priority": 5
     },
     {
-      "attr_path": "nodejs",
+      "attr_path": "go_1_27",
       "broken": false,
-      "derivation": "/nix/store/255rbcvs2q5vqyy7pjqsrki6scc39bkl-nodejs-24.22.2.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "nodejs-24.22.2",
-      "pname": "nodejs",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T05:47:33.302653Z",
+      "derivation": "/nix/store/fjig3i50qxzcivd4np9dp24q835nck18-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T05:52:02.218415Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "24.22.2",
+      "version": "1.27.4",
       "outputs_to_install": [
-        "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/vxh4ylwcdwyqhils1q6084ih7l5qinwk-nodejs-24.22.2"
+        "out": "/nix/store/qrmxnhas12vyy551rv07zcwi6w91jykx-go-1.27.4"
       },
       "system": "aarch64-darwin",
-      "group": "node",
+      "group": "go",
       "priority": 5
     },
     {
-      "attr_path": "nodejs",
+      "attr_path": "go_1_27",
       "broken": false,
-      "derivation": "/nix/store/l19p5v6lqdx0p188xkqayxld6b3iqgdp-nodejs-24.22.2.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "nodejs-24.22.2",
-      "pname": "nodejs",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T06:14:10.608332Z",
+      "derivation": "/nix/store/7flnsf55lyi93w9dg16qfq6ydhi84f4m-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T06:21:12.233525Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "24.22.2",
+      "version": "1.27.4",
       "outputs_to_install": [
-        "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/pl77fywj3l09rzgsssy5drc52lpk9n0d-nodejs-24.22.2"
+        "out": "/nix/store/aaa80c8sj82cqbjr0k185w3d793fk97z-go-1.27.4"
       },
       "system": "aarch64-linux",
-      "group": "node",
+      "group": "go",
       "priority": 5
     },
     {
-      "attr_path": "nodejs",
+      "attr_path": "go_1_27",
       "broken": false,
-      "derivation": "/nix/store/my4m3k693hpr9cf87fnlidwqc84z1vvj-nodejs-24.22.2.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "nodejs-24.22.2",
-      "pname": "nodejs",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T06:43:20.740816Z",
+      "derivation": "/nix/store/rb6hcqm73yj8pcas875517gc3mbb8g2p-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T06:54:37.684600Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "24.22.2",
+      "version": "1.27.4",
       "outputs_to_install": [
-        "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/3kfmdqn711fqcc2y1qnjssancqf7b36l-nodejs-24.22.2"
+        "out": "/nix/store/94mdpmz6bvm0mib9db3b2shbf4dlzlzf-go-1.27.4"
       },
       "system": "x86_64-linux",
-      "group": "node",
+      "group": "go",
       "priority": 5
     },
     {
@@ -1115,96 +1113,6 @@
       "priority": 5
     },
     {
-      "attr_path": "uv",
-      "broken": false,
-      "derivation": "/nix/store/ipr3li092s4gzyvsrckkpk5w5zbdpjhg-uv-0.13.7.drv",
-      "description": "Extremely fast Python package installer and resolver, written in Rust",
-      "install_id": "uv",
-      "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "uv-0.13.7",
-      "pname": "uv",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T05:47:33.812091Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "0.13.7",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/1j8139vadw4sg5xx8wdcakbkc4rmsdlg-uv-0.13.7"
-      },
-      "system": "aarch64-darwin",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "uv",
-      "broken": false,
-      "derivation": "/nix/store/4k33y8rfnqrc8zhdb9cai1fcs95vz5aa-uv-0.13.7.drv",
-      "description": "Extremely fast Python package installer and resolver, written in Rust",
-      "install_id": "uv",
-      "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "uv-0.13.7",
-      "pname": "uv",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T06:14:10.894839Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "0.13.7",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/pc36l7rbyvx50sv6wm1y08wkw8qj2bqp-uv-0.13.7"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "uv",
-      "broken": false,
-      "derivation": "/nix/store/6shyz8kv0a3bpvq7yba4zl8b2lff6amn-uv-0.13.7.drv",
-      "description": "Extremely fast Python package installer and resolver, written in Rust",
-      "install_id": "uv",
-      "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "name": "uv-0.13.7",
-      "pname": "uv",
-      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
-      "rev_count": 1122823,
-      "rev_date": "2026-11-17T04:43:17Z",
-      "scrape_date": "2026-11-19T06:43:20.990354Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "0.13.7",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/9nvvwcmpp4vg28biqg9jhrlnvijwilwj-uv-0.13.7"
-      },
-      "system": "x86_64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
       "attr_path": "trivy",
       "broken": false,
       "derivation": "/nix/store/2w1f4kbc4sv60armxh828ka1zchj46kq-trivy-0.76.2.drv",
@@ -1292,90 +1200,183 @@
       "priority": 5
     },
     {
-      "attr_path": "go_1_27",
+      "attr_path": "nodejs_26",
       "broken": false,
-      "derivation": "/nix/store/fjig3i50qxzcivd4np9dp24q835nck18-go-1.27.4.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
+      "derivation": "/nix/store/p0fwzwji7fwcbn927db1r6a16vyyd1z1-nodejs-26.13.1.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
       "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "go-1.27.4",
-      "pname": "go_1_27",
+      "name": "nodejs-26.13.1",
+      "pname": "nodejs_26",
       "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
       "rev_count": 1132319,
       "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T05:52:02.218415Z",
+      "scrape_date": "2026-11-30T05:52:02.360721Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "1.27.4",
+      "version": "26.13.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/qrmxnhas12vyy551rv07zcwi6w91jykx-go-1.27.4"
+        "out": "/nix/store/ss6jkzyk8k5c4w4nds02ar0858c8apyw-nodejs-26.13.1"
       },
       "system": "aarch64-darwin",
-      "group": "go",
+      "group": "node",
       "priority": 5
     },
     {
-      "attr_path": "go_1_27",
+      "attr_path": "nodejs_26",
       "broken": false,
-      "derivation": "/nix/store/7flnsf55lyi93w9dg16qfq6ydhi84f4m-go-1.27.4.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
+      "derivation": "/nix/store/cd8glmgb8ly8kv3mfk1lni9pywgdpbq4-nodejs-26.13.1.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
       "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "go-1.27.4",
-      "pname": "go_1_27",
+      "name": "nodejs-26.13.1",
+      "pname": "nodejs_26",
       "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
       "rev_count": 1132319,
       "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T06:21:12.233525Z",
+      "scrape_date": "2026-11-30T06:21:12.359904Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "1.27.4",
+      "version": "26.13.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/aaa80c8sj82cqbjr0k185w3d793fk97z-go-1.27.4"
+        "out": "/nix/store/cx4xlma83nn7vvniig3f6wx1v78wxss9-nodejs-26.13.1"
       },
       "system": "aarch64-linux",
-      "group": "go",
+      "group": "node",
       "priority": 5
     },
     {
-      "attr_path": "go_1_27",
+      "attr_path": "nodejs_26",
       "broken": false,
-      "derivation": "/nix/store/rb6hcqm73yj8pcas875517gc3mbb8g2p-go-1.27.4.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
+      "derivation": "/nix/store/1ygafncnb9lsjgs1rz0100xn16xzgm1k-nodejs-26.13.1.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
       "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "go-1.27.4",
-      "pname": "go_1_27",
+      "name": "nodejs-26.13.1",
+      "pname": "nodejs_26",
       "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
       "rev_count": 1132319,
       "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T06:54:37.684600Z",
+      "scrape_date": "2026-11-30T06:54:37.889698Z",
       "stabilities": [
         "unstable"
       ],
       "unfree": false,
-      "version": "1.27.4",
+      "version": "26.13.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/94mdpmz6bvm0mib9db3b2shbf4dlzlzf-go-1.27.4"
+        "out": "/nix/store/j5wwpv95xcv7w2j8hff804nrqs33gx5r-nodejs-26.13.1"
       },
       "system": "x86_64-linux",
-      "group": "go",
+      "group": "node",
+      "priority": 5
+    },
+    {
+      "attr_path": "uv",
+      "broken": false,
+      "derivation": "/nix/store/vv06w92k5cp9057n1971x8b74z08wz9a-uv-0.13.10.drv",
+      "description": "Extremely fast Python package installer and resolver, written in Rust",
+      "install_id": "uv",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/floxenvs?rev=7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "name": "uv-0.13.10",
+      "pname": "uv",
+      "rev": "7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "rev_count": 32546,
+      "rev_date": "2026-11-25T01:00:22Z",
+      "scrape_date": "2026-12-04T04:06:27.856399002Z",
+      "stabilities": [
+        "unstable",
+        "stable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.13.10",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/hmq4jrh5qc9p9vg0gn2a1d99ximmrsk5-uv-0.13.10"
+      },
+      "system": "aarch64-darwin",
+      "group": "uv",
+      "priority": 5
+    },
+    {
+      "attr_path": "uv",
+      "broken": false,
+      "derivation": "/nix/store/71ajixba7q4sx2m828m6vywd1q0rrxzw-uv-0.13.10.drv",
+      "description": "Extremely fast Python package installer and resolver, written in Rust",
+      "install_id": "uv",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/floxenvs?rev=7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "name": "uv-0.13.10",
+      "pname": "uv",
+      "rev": "7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "rev_count": 32546,
+      "rev_date": "2026-11-25T01:00:22Z",
+      "scrape_date": "2026-12-04T04:06:27.856400059Z",
+      "stabilities": [
+        "unstable",
+        "stable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.13.10",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/s43xxp3xdnzfc8xwngsqg4mp2lh8hppj-uv-0.13.10"
+      },
+      "system": "aarch64-linux",
+      "group": "uv",
+      "priority": 5
+    },
+    {
+      "attr_path": "uv",
+      "broken": false,
+      "derivation": "/nix/store/5ya7d7pqcpcwrsx7hmlccljawmsl5v50-uv-0.13.10.drv",
+      "description": "Extremely fast Python package installer and resolver, written in Rust",
+      "install_id": "uv",
+      "license": "[ Apache-2.0, MIT ]",
+      "locked_url": "https://github.com/flox/floxenvs?rev=7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "name": "uv-0.13.10",
+      "pname": "uv",
+      "rev": "7bc1e014219a9c81bef23f99fa3fbdca9abae0f4",
+      "rev_count": 32546,
+      "rev_date": "2026-11-25T01:00:22Z",
+      "scrape_date": "2026-12-04T04:06:27.856403323Z",
+      "stabilities": [
+        "unstable",
+        "stable",
+        "staging"
+      ],
+      "unfree": false,
+      "version": "0.13.10",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/cpbaaqcik8s6d67s9rh6qk30cd1gyb0v-uv-0.13.10"
+      },
+      "system": "x86_64-linux",
+      "group": "uv",
       "priority": 5
     }
   ]
