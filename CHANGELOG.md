@@ -13,11 +13,19 @@ lockstep policy.
 
 ## [Unreleased]
 
+### Added
+
+- Authorized, read-only run summary observation through native Connect,
+  gRPC and MCP Streamable HTTP.
+
 ### Changed
 
 - Refresh Go, Python, TypeScript, and Rust dependencies and build tools.
-  Python ConnectRPC 0.13 uses regenerated unary service bindings. Croniter
-  stays on v6 to preserve existing schedule semantics.
+  Python ConnectRPC 0.13 uses regenerated unary service bindings.
+- Python scheduling uses croniter 7. Expressions with stepped field maxima
+  can fire at different times, and some malformed expressions are now rejected.
+  Review the [upstream schedule migration notes](https://github.com/pallets-eco/croniter/blob/7.0.0/CHANGELOG.rst#upgrading-to-70)
+  before reusing those schedules.
 - The console uses the dashboard package's record grid for column sizing
   and full-value tooltips. Its vendored protobuf contracts are byte-for-byte
   identical to the previous pin.
@@ -26,8 +34,10 @@ lockstep policy.
 
 ### Security
 
-- Update gRPC-Go to 1.85.0 and Rust `rustix` to 1.1.6. The console image
-  builds with the patched Go 1.27.4 toolchain.
+- Harden console JWT key selection, key refresh, and loopback browser origins.
+- Update gRPC-Go to 1.85.0, Rust `rustix` to 1.1.6, and the console's
+  transitive DOMPurify to a patched version. The console image builds with
+  Go 1.27.4.
 
 ## [0.12.4] - 2026-11-10
 
