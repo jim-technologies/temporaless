@@ -25,7 +25,7 @@ and every tool the gate or the audits need comes from the manifest:
 - `buf`: required protobuf formatter, linter, and generator.
 - `libffi`: required by the Apache OpenDAL Go binding.
 - `gcc-unwrapped` `lib` output: provides `libstdc++.so.6` for the native protobuf and Protovalidate Python extensions.
-- `nodejs` 24: the TypeScript SDK's package and test runtime.
+- `nodejs` 26: the TypeScript build and CI runtime.
 - `cargo`/`rustc`/`clippy`/`rustfmt` 1.99.1: the one pinned Rust toolchain.
 - `cargo-audit` and `gitleaks`: back the scheduled `make audit` verb.
 - `trivy` 0.76.2: scans the console image in the maintainer's `make image-check` (Docker comes from the host).
@@ -40,14 +40,14 @@ The manifest resolves for the three systems Invariant Protocol also supports
 (`aarch64-darwin`, `aarch64-linux`, and `x86_64-linux`); the catalog no longer
 publishes every current toolchain for `x86_64-darwin`, so Intel macOS
 developers use their language-native toolchains. The bootstrap group pins
-Python 3.14.10 with uv 0.13.7. Go, Buf 1.75.0, Node 24.22.2, the Rust toolchain, and the
+Python 3.14.10 with uv 0.13.10. Go, Buf 1.75.0, Node 26.13.1, the Rust toolchain, and the
 audit tools live in their own package groups so their pins resolve alongside
 the bootstrap group.
 `go.mod` requires Go 1.27.4 and Flox installs exactly that release
 (`go_1_27`), so no toolchain is downloaded at run time;
 `scripts/check_versions.py` fails the gate when the two differ or when the
 manifest sets `GOTOOLCHAIN`.
-The production image uses the same upstream Python 3.14.10 and uv 0.13.7.
+The production image uses the same upstream Python 3.14.10 and uv 0.13.10.
 
 ## Go
 
@@ -75,7 +75,7 @@ Python dependencies live in `core/py/pyproject.toml` and `core/py/uv.lock`:
   trails the runtime version.
 - `ruff`: formatter and linter (Astral, Rust-based).
 - `ty`: type checker (Astral, Rust-based). Replaces pyright; pinned to the
-  current pre-1.0 baseline in each uv project.
+  current supported baseline in each uv project.
 - `types-protobuf`: type stubs for `google.protobuf.*_pb2` modules so ty resolves `Timestamp`, `Duration`, `Any`, etc. The runtime `protobuf` wheel ships no `.pyi` stubs.
 - `pytest`: tests.
 
@@ -97,7 +97,7 @@ workflow replay.
 
 ## Python Prefect Adapter
 
-`adapters/py/prefectcompat` is separately locked to Prefect 3.9.4. It wraps
+`adapters/py/prefectcompat` is separately locked to Prefect 3.9.6. It wraps
 async unary protobuf handlers as real Prefect flows/tasks and keeps Prefect's
 deployment, scheduling, retry, and UI state out of Temporaless core.
 
@@ -105,14 +105,12 @@ deployment, scheduling, retry, and UI state out of Temporaless core.
 
 `adapters/py/dagstercompat` is a separately locked, development-only virtual uv
 project, not an installable SDK package or same-process runtime adapter. Its dev
-environment contains Dagster 1.13.27, ConnectRPC 0.13.0, and protobuf 6,
+environment contains Dagster 1.13.31, ConnectRPC 0.13.0, and protobuf 7,
 deliberately has no Temporaless dependency, and executes the supported
 generated-application-RPC integration in CI. The test launches its service in
 the separately locked core Python environment with protobuf 7, Temporaless,
-OpenDAL, and the Connect workflow adapter. Buf descriptor comparisons ensure
-both generated sides still match the single application proto. Dagster
-1.13.27 is the last release that requires `protobuf<7`, giving this fixture
-two processes with deliberately incompatible protobuf runtimes.
+OpenDAL, and the Connect workflow adapter. Both environments use bindings from the same application proto. The
+fixture verifies the generated RPC across the actual process boundary.
 
 ## CloudEvents adapters
 
@@ -132,13 +130,13 @@ and rustfmt, so the same toolchain gates the Rust SDK locally and in CI.
 ## TypeScript
 
 TypeScript dependencies live in root `package.json` and `package-lock.json`.
-Node 24 LTS is the package and CI runtime baseline; `engines.node` states
-the `>=24.18.0` floor that Invariant Protocol declares.
+Node 26 is the pinned build and CI runtime. The SDK supports the
+`>=24.18.0` floor declared by Invariant Protocol.
 The npm package entry is at the repository root because npm git dependencies
 install from the repository package root; TypeScript source remains under
 `core/ts`. Generated protobuf and ConnectRPC code is produced by Buf into
 `core/ts/src/gen`. The invariantprotocol projection is an explicit subpath
-backed by a full-SHA Git pin of `@jim-technologies/invariant-protocol` 0.17.0. The root TypeScript export stays a lightweight
+backed by a full-SHA Git pin of `@jim-technologies/invariant-protocol` in the root npm manifest. The root TypeScript export stays a lightweight
 generated-types + Connect-client surface. The facade uses Invariant's
 generated-service registration and unified Connect interceptor API.
 

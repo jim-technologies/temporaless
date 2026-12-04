@@ -12,6 +12,8 @@ side-effect idempotency, and deployment responsibilities.
 
 ## Install from Git
 
+The root `VERSION` sets the version of every package released under `vX.Y.Z`.
+
 Pick one immutable Git commit for every Temporaless package in your project.
 Replace `COMMIT_SHA` in the examples. Published releases share a single
 repository tag, `vX.Y.Z`.

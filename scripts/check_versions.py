@@ -19,11 +19,12 @@ INVARIANT_SPEC = re.compile(
     rf"git\+https://{re.escape(INVARIANT_REPOSITORY)}#([0-9a-f]{{40}})"
 )
 INVARIANT_ALLOW_SCRIPT_PREFIX = "github:jim-technologies/invariantprotocol#"
-# npm records a GitHub-hosted Git dependency in package-lock.json under its
-# canonical git+ssh URL whatever form package.json declares, and still clones
-# a public host over HTTPS first. The lock must hold exactly what `npm install`
-# writes so regenerating it is a no-op; the pinned SHA must match package.json.
-NPM_LOCKED_GIT_SOURCE = "git+ssh://git@{repository}#{sha}"
+# npm versions on supported Node releases may record either GitHub URL.
+# Both must resolve to the exact public repository and pinned commit.
+NPM_LOCKED_GIT_SOURCES = (
+    "git+https://{repository}#{sha}",
+    "git+ssh://git@{repository}#{sha}",
+)
 # The optional console's UI host renders with the dashboard framework whose
 # protobuf contract is vendored under third_party/. Both must come from one
 # commit, so the UI and the Go facade agree on the wire shapes.
@@ -225,7 +226,7 @@ def console_ui_errors(root_package: dict[str, Any]) -> list[str]:
         errors.append(f"{lock_path} is missing node_modules/{DASHBOARD_PACKAGE}")
         return errors
     expected_source = (
-        NPM_LOCKED_GIT_SOURCE.format(repository=DASHBOARD_REPOSITORY, sha=sha)
+        NPM_LOCKED_GIT_SOURCES[1].format(repository=DASHBOARD_REPOSITORY, sha=sha)
         if sha is not None
         else None
     )
@@ -304,18 +305,18 @@ def main() -> int:
     if not isinstance(locked_invariant, dict):
         errors.append(f"package-lock.json is missing node_modules/{INVARIANT_PACKAGE}")
     else:
-        expected_locked_source = (
-            NPM_LOCKED_GIT_SOURCE.format(
-                repository=INVARIANT_REPOSITORY, sha=invariant_sha
-            )
-            if invariant_sha is not None
-            else None
-        )
-        if locked_invariant.get("resolved") != expected_locked_source:
+        expected_locked_sources = {
+            source.format(repository=INVARIANT_REPOSITORY, sha=invariant_sha)
+            for source in NPM_LOCKED_GIT_SOURCES
+        }
+        if (
+            invariant_sha is None
+            or locked_invariant.get("resolved") not in expected_locked_sources
+        ):
             errors.append(
                 f"package-lock.json locked {INVARIANT_PACKAGE} source is "
-                f"{locked_invariant.get('resolved')!r}; expected "
-                f"{expected_locked_source!r} (the form npm install writes)"
+                f"{locked_invariant.get('resolved')!r}; expected the public "
+                f"repository pinned to {invariant_sha}"
             )
         locked_version = locked_invariant.get("version")
         if (
