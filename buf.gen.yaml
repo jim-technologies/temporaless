@@ -5,7 +5,7 @@ plugins:
   - remote: buf.build/protocolbuffers/go:v1.36.12
     out: .
     opt: module=github.com/jim-technologies/temporaless
-  - remote: buf.build/connectrpc/go:v1.21.0
+  - remote: buf.build/connectrpc/go:v1.21.1
     out: .
     opt: module=github.com/jim-technologies/temporaless
   # Invariant Protocol registers gRPC service descriptors. Only the read-only
@@ -33,14 +33,12 @@ plugins:
     opt:
       - protobuf=google
       - io=async
-  - remote: buf.build/bufbuild/es:v2.15.0
+  - remote: buf.build/bufbuild/es:v2.17.0
     out: core/ts/src/gen
     opt:
       - target=ts
       - import_extension=js
     include_imports: true
-  # Rust proto codegen lives in core/rs/temporaless/build.rs (prost-build).
-  # The buf community plugin uses prost-build 0.14 which doesn't support
-  # edition 2023 yet; build.rs uses the latest crates.io prost-build instead.
+  # Cargo generates the Rust bindings in core/rs/temporaless/build.rs.
 inputs:
   - directory: api

@@ -13,21 +13,21 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "lightweight-charts": "5.2.1",
-    "maplibre-gl": "6.15.0",
-    "medallion-terminal-core": "github:jim-technologies/medallion-terminal-core#5b86bb0ee5f2365a979310d5e00204fcfb3ef357",
+    "lightweight-charts": "5.3.0",
+    "maplibre-gl": "6.19.0",
+    "medallion-terminal-core": "github:jim-technologies/medallion-terminal-core#3aecbbf59312a6d24c397cb4ff51efee9ddb201d",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "recharts": "3.10.1"
+    "recharts": "3.11.0"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.2",
-    "jsdom": "30.1.3",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "31.0.1",
     "typescript": "7.0.2",
-    "vite": "8.3.5",
-    "vitest": "5.0.5"
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
   },
   "allowScripts": {
     "esbuild": true

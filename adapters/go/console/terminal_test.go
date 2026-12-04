@@ -74,7 +74,11 @@ func TestTerminalSources(t *testing.T) {
 			`"label":"Workflow started"`, `"label":"fetch:page-3 · attempt 1 failed"`, `"label":"fetch:page-3 · retry backoff after attempt 2"`,
 			`"status":"EVENT_STATUS_ERROR"`, `"body":"took 1m 00s · rate_limited: 429"`,
 		}},
-		{console.SourceRunCompact, run, []string{`"kind":"activity"`, `"status":"retrying"`, `"attempts":2`}},
+		{console.SourceRunCompact, run, []string{
+			`"kind":"activity"`, `"status":"retrying"`, `"attempts":2`,
+			`"last":"2026-09-25 08:10:00"`, `"duration":"11m 00s elapsed"`,
+			`"detail":"attempt 2 of 6 · last rate_limited: 429 · timer retry:fetch:page-3 · next retry 2026-09-25T08:14:30Z"`,
+		}},
 		{console.SourceRunPayload, run, []string{`"key":"workflow.input"`, `"pages":6`}},
 		{console.SourceRunJSON, run, []string{`{"json":{`, `"workflow":{`, `"RUN_PENDING_REASON_RETRYING"`, `"history":[`, `"workflowId":"pull:weather"`}},
 	}
@@ -202,9 +206,14 @@ func TestTerminalRedactsPayloadsForViewers(t *testing.T) {
 		return inspection.Grant{Payloads: false}, true, nil
 	}
 	terminal := newTerminal(t, viewer)
-	body := get(t, terminal, console.SourceRunPayload, map[string]string{"store": "engine", "namespace": "default", "workflow_id": "pull:weather", "run_id": "20260925T080000"})
+	run := map[string]string{"store": "engine", "namespace": "default", "workflow_id": "pull:weather", "run_id": "20260925T080000"}
+	body := get(t, terminal, console.SourceRunPayload, run)
 	if strings.Contains(body, `"pages"`) || !strings.Contains(body, "redacted · ") {
 		t.Fatalf("viewer payloads = %s", body)
+	}
+	activity := get(t, terminal, console.SourceRunCompact, run)
+	if !strings.Contains(activity, "next retry 2026-09-25T08:14:30Z") || strings.Contains(activity, `"pages"`) {
+		t.Fatalf("viewer activity metadata = %s", activity)
 	}
 	if stores := get(t, terminal, console.SourceStores, nil); !strings.Contains(stores, `"payloads":"redacted"`) {
 		t.Fatalf("stores = %s", stores)
@@ -232,9 +241,7 @@ func TestTerminalListSources(t *testing.T) {
 	}
 }
 
-// The UI host keeps list rows to one line and lets only the last column
-// shrink to an ellipsis, so each list names its columns in this order: ids,
-// times, and durations first, the free text last.
+// Keep short identifiers and times ahead of free text in each list.
 func TestTerminalListColumns(t *testing.T) {
 	terminal := newTerminal(t, inspection.AllowAll)
 	params := map[string]string{"store": "engine", "namespace": "default", "workflow_id": "pull:weather"}
@@ -292,6 +299,7 @@ func TestTerminalTimeZones(t *testing.T) {
 		{"history instants carry their offset", console.SourceRunHistory, run(""), []string{`"timestamp":"2026-09-25T08:00:00Z"`, `next attempt 08:14:30 UTC`}},
 		{"history in a local zone", console.SourceRunHistory, run("Asia/Kuala_Lumpur"), []string{`"timestamp":"2026-09-25T16:00:00+08:00"`, `next attempt 16:14:30 +08`}},
 		{"compact", console.SourceRunCompact, run(""), []string{`"label":"First (UTC)"`, `"label":"Last (UTC)"`}},
+		{"compact retry instant carries its offset", console.SourceRunCompact, run("Asia/Kuala_Lumpur"), []string{`next retry 2026-09-25T16:14:30+08:00`}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

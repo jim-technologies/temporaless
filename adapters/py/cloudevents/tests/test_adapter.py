@@ -10,7 +10,7 @@ import opendal
 import pytest
 from cloudevents.core.formats.json import JSONFormat
 from cloudevents.core.v1.event import CloudEvent
-from connectrpc.method import IdempotencyLevel, MethodInfo
+from connectrpc.method import IdempotencyLevel, MethodInfo, StreamType
 from connectrpc.request import Headers, RequestContext
 from google.protobuf.message import Message
 from google.protobuf.timestamp_pb2 import Timestamp
@@ -279,6 +279,7 @@ async def test_service_method_and_request_identity_gate(service, method, message
             input=type(message),
             output=pb.PutWorkflowResponse,
             idempotency_level=IdempotencyLevel.UNKNOWN,
+            stream_type=StreamType.UNARY,
         ),
         http_method="POST",
         request_headers=Headers(),
@@ -366,6 +367,7 @@ async def test_cancellation_after_commit_remains_task_cancellation(store) -> Non
             input=pb.PutWorkflowRequest,
             output=pb.PutWorkflowResponse,
             idempotency_level=IdempotencyLevel.UNKNOWN,
+            stream_type=StreamType.UNARY,
         ),
         http_method="POST",
         request_headers=Headers(),
@@ -391,7 +393,8 @@ async def call_asgi(app, method: str, request: Message) -> tuple[int, bytes]:
         if request_pending:
             request_pending = False
             return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
+        # The client stays connected while the RPC runs.
+        return await asyncio.Future[dict[str, object]]()
 
     async def send(message: dict[str, object]) -> None:
         sent.append(message)

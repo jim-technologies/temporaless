@@ -25,9 +25,6 @@ prost-types = "0.14"
 # Async runtime. The framework's I/O is async-first.
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync"] }
 
-# Time / chrono for timestamps.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
-
 # Errors.
 thiserror = "2"
 
@@ -36,21 +33,15 @@ thiserror = "2"
 async-trait = "0.1"
 
 # OpenDAL is native Rust — the Go/Python bindings wrap this. Async API for
-# parity with the Python SDK's AsyncOperator. The official 0.58.0 registry
-# artifact is yanked, so pin its verified release commit to retain the audited
-# 0.58 API and dependency graph for fresh Git consumers.
-[dependencies.opendal]
-git = "https://github.com/apache/opendal.git"
-rev = "13fb8bea0e29ad024540b35d4c834530b89976a1"
-default-features = false
-features = ["services-fs"]
+# parity with the Python SDK's AsyncOperator.
+opendal = { version = "0.59.5", default-features = false, features = ["services-fs"] }
 
 [build-dependencies]
 # build.rs uses prost-build with the pure-Rust protox parser so no system
 # protoc is required. Editions support is needed because the canonical proto
 # is edition 2023.
 prost-build = "0.14"
-protox = "0.9"
+protox = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

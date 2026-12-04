@@ -1,6 +1,6 @@
 version: v2
 plugins:
-  # Dagster 1.13 is constrained to protobuf <7. Generate its application
+  # The pinned Dagster 1.13.27 requires protobuf <7. Generate its application
   # client with the last protobuf-6 compiler used by this fixture.
   - remote: buf.build/protocolbuffers/python:v33.5
     out: adapters/py/dagstercompat/tests/gen

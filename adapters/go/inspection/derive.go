@@ -183,11 +183,32 @@ func DerivePending(records RunRecords, now time.Time, overdueGrace time.Duration
 		return &inspectionv1.RunPendingState{}
 	}
 
+	terminalRetries := make(map[string]string)
+	for _, activity := range records.Activities {
+		status := activity.GetStatus()
+		if status != temporalessv1.ActivityStatus_ACTIVITY_STATUS_COMPLETED &&
+			status != temporalessv1.ActivityStatus_ACTIVITY_STATUS_FAILED {
+			continue
+		}
+		if timerID := activity.GetRetryTimerId(); timerID != "" {
+			terminalRetries[activity.GetKey().GetActivityId()] = timerID
+		}
+	}
+
 	scheduled := make([]*temporalessv1.TimerRecord, 0, len(records.Timers))
 	for _, timer := range records.Timers {
-		if timer.GetStatus() == temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED && timer.GetFireAt() != nil {
-			scheduled = append(scheduled, timer)
+		if timer.GetStatus() != temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED || timer.GetFireAt() == nil {
+			continue
 		}
+		// Timer cleanup can fail after the terminal activity is durable.
+		// Keep the timer in the inspection records but exclude it from pending
+		// reasons when the activity and timer both confirm the pairing.
+		if timer.GetTimerKind() == temporalessv1.TimerKind_TIMER_KIND_ACTIVITY_RETRY {
+			if timerID, ok := terminalRetries[timer.GetRetryActivityId()]; ok && timerID == timer.GetKey().GetTimerId() {
+				continue
+			}
+		}
+		scheduled = append(scheduled, timer)
 	}
 	sort.SliceStable(scheduled, func(left, right int) bool {
 		return scheduled[left].GetFireAt().AsTime().Before(scheduled[right].GetFireAt().AsTime())

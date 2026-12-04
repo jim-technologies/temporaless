@@ -34,6 +34,12 @@ rewriting responses in the UI host, and one document you can copy whole is
 worth more. `RunInspectionService/DescribeRun` itself answers in field order,
 workflow first.
 
+Filter **History by boundary** by an activity ID, status, failure, or any other
+visible cell. For a retrying activity, **Duration** measures from its
+first recorded attempt to the time the table was read. A retrying row shows
+its attempt count, last failure, and next retry timestamp when the records
+contain them.
+
 Times are UTC by default. The header's **UTC / Local** switch shows them in
 the browser's time zone instead; the server formats every time in the chosen
 zone (the sources' `tz` parameter), each time column names its zone, and

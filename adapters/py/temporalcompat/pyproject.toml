@@ -8,7 +8,7 @@ requires-python = ">=3.14"
 classifiers = ["Private :: Do Not Upload"]
 dependencies = [
     "temporaless==0.12.4",
-    "temporalio==1.33.0",
+    "temporalio==1.36.1",
 ]
 
 [project.urls]

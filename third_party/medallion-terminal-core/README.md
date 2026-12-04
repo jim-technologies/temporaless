@@ -2,7 +2,7 @@
 
 The protobuf files under `proto/` are copied byte for byte from the public
 [`jim-technologies/medallion-terminal-core`](https://github.com/jim-technologies/medallion-terminal-core)
-repository at tag `v0.6.0` (commit `5b86bb0ee5f2365a979310d5e00204fcfb3ef357`),
+repository at tag `v0.8.3` (commit `3aecbbf59312a6d24c397cb4ff51efee9ddb201d`),
 under its Apache-2.0 license (`LICENSE`).
 
 They are the dashboard contract the optional read-only console

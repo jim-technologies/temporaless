@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
@@ -52,7 +53,7 @@ async def test_wrap_workflow_method_replays_connect_handler(store: OpenDALStore)
 
         @wrap_workflow_method(
             WorkflowMethodWrapOptions(
-                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 result_type=StringValue,
                 options_for=lambda _self, request: Options(
                     workflow_id=f"prices:{request.value}",
@@ -95,7 +96,7 @@ async def test_generated_asgi_service_executes_and_replays_workflow(
 
         @wrap_workflow_method(
             WorkflowMethodWrapOptions(
-                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 result_type=temporaless_pb2.ListWorkflowsResponse,
                 options_for=lambda _self, request: Options(
                     workflow_id=f"query:{request.workflow_id}",
@@ -193,7 +194,7 @@ async def test_wrapper_maps_pending_error_and_preserves_cause(store: OpenDALStor
 
         @wrap_workflow_method(
             WorkflowMethodWrapOptions(
-                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 result_type=StringValue,
                 options_for=lambda _self, request: Options(
                     workflow_id=f"sleep:{request.value}",
@@ -219,7 +220,7 @@ async def test_wrapper_preserves_unknown_application_error(store: OpenDALStore) 
 
         @wrap_workflow_method(
             WorkflowMethodWrapOptions(
-                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 result_type=StringValue,
                 options_for=lambda _self, request: Options(
                     workflow_id=f"broken:{request.value}",
@@ -291,12 +292,13 @@ async def _call_connect_asgi(
         if request_pending:
             request_pending = False
             return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
+        # The client stays connected while the RPC runs.
+        return await asyncio.Future[dict[str, object]]()
 
     async def send(message: dict[str, object]) -> None:
         sent.append(message)
 
-    await app(  # type: ignore[operator]  # ty: ignore[call-non-callable]
+    await app(  # type: ignore[operator]  # ty: ignore[not-callable]
         {
             "type": "http",
             "asgi": {"version": "3.0"},

@@ -9,13 +9,11 @@ classifiers = ["Private :: Do Not Upload"]
 dependencies = [
     "bufbuild-protovalidate-protocolbuffers-python @ https://buf.build/gen/python/bufbuild-protovalidate-protocolbuffers-python/bufbuild_protovalidate_protocolbuffers_python-36.2.0.1.20260825204119+511051f7f437-py3-none-any.whl#sha256=1fc540461329e0768d897fb7641d7bd42eaf6a0409caed93ba8b968e07f89551",
     "bufbuild-protovalidate-protocolbuffers-pyi @ https://buf.build/gen/python/bufbuild-protovalidate-protocolbuffers-pyi/bufbuild_protovalidate_protocolbuffers_pyi-36.2.0.1.20260825204119+511051f7f437-py3-none-any.whl#sha256=4bce3808f220e4476cc6b2b82bcbd55aae608161837576aacb6e48c13a0cfcd6",
-    "connectrpc>=0.12.1,<0.13",
-    "croniter>=6.2.4",
+    "connectrpc>=0.13.0,<0.14",
+    # Croniter 7 changes the fire times of some existing expressions.
+    "croniter>=6.2.4,<7",
     "opendal>=0.47.3",
     "protobuf>=7.36.2",
-    # The generated 0.12 client requires that runtime's MethodInfo ABI and
-    # protobuf.wkt names that protobuf-py 0.7.0 removed.
-    "protobuf-py>=0.3,<0.7",
     "protovalidate>=1.2.0",
 ]
 
@@ -66,6 +64,7 @@ python-version = "3.14"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "stress: long-running concurrency stress tests; included in the default suite, skip via `-m 'not stress'`",
 ]
@@ -74,7 +73,7 @@ markers = [
 dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
-    "protoc-gen-connectrpc @ git+https://github.com/connectrpc/connect-py.git@7155f2f4142ee0c6e4aed5ad98542567fbc4c93c#subdirectory=protoc-gen-connectrpc",
+    "protoc-gen-connectrpc @ git+https://github.com/connectrpc/connect-py.git@fc2b44879d2ab9348f6995d5e362c22fb6440900#subdirectory=protoc-gen-connectrpc",
     "ruff>=0.16.0",
     "temporaless-connectworkflow==0.12.4",
     "temporaless-indexstore==0.12.4",

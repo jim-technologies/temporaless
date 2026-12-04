@@ -89,6 +89,18 @@ the record that evidences it:
 COMPLETED and FAILED runs report `TERMINAL`; a run with no workflow record
 reports `UNSPECIFIED`.
 
+When a bound truncates activities, timers, or inspected claims, an
+in-progress run's pending state is omitted in `DescribeRun` and the workflow
+directory. The run still reports its recorded lifecycle status. An event-only
+truncation leaves pending evidence complete. `DescribeRun.truncated` flags
+partial counts and history in either case.
+
+A scheduled retry timer can survive a best-effort cleanup after the paired
+activity reaches a terminal status. When both records identify the same
+pairing, inspection shows the timer in the record and history and derives the
+pending reason from the other records. If the activity record is missing,
+the timer remains evidence of a possible wake.
+
 ## Payloads
 
 Workflow inputs and results, activity inputs and results, and event payloads

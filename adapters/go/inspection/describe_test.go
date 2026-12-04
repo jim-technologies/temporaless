@@ -2,6 +2,7 @@ package inspection_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -9,9 +10,136 @@ import (
 	temporalessv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1"
 	inspectionv1 "github.com/jim-technologies/temporaless/core/go/gen/temporaless/v1/inspectionv1"
 	"github.com/jim-technologies/temporaless/core/go/storage"
+	"github.com/jim-technologies/temporaless/core/go/workflow"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
+
+type stalledRetryTimerCleanup struct {
+	*storage.OpenDALStore
+}
+
+func (store stalledRetryTimerCleanup) PutTimer(ctx context.Context, timer *temporalessv1.TimerRecord) error {
+	if timer.GetTimerKind() == temporalessv1.TimerKind_TIMER_KIND_ACTIVITY_RETRY &&
+		timer.GetStatus() == temporalessv1.TimerStatus_TIMER_STATUS_FIRED {
+		return errors.New("injected retry timer cleanup failure")
+	}
+	return store.OpenDALStore.PutTimer(ctx, timer)
+}
+
+func TestDescribeRunUsesPendingSleepAfterRetryTimerCleanupFails(t *testing.T) {
+	tests := []struct {
+		name       string
+		failSecond bool
+		wantStatus temporalessv1.ActivityStatus
+	}{
+		{name: "completed activity", wantStatus: temporalessv1.ActivityStatus_ACTIVITY_STATUS_COMPLETED},
+		{name: "failed activity", failSecond: true, wantStatus: temporalessv1.ActivityStatus_ACTIVITY_STATUS_FAILED},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			run := key("pull:retry", "fixture")
+			options := &workflow.Options{WorkflowId: run.WorkflowID, RunId: run.RunID}
+			activity := &workflow.ActivityOptions{
+				ActivityId:   "fetch",
+				RetryTimerId: "a-retry-fetch",
+				RetryPolicy: &temporalessv1.RetryPolicy{
+					MaximumAttempts:         2,
+					InitialInterval:         durationpb.New(20 * time.Millisecond),
+					DurableBackoffThreshold: durationpb.New(time.Millisecond),
+				},
+			}
+			newResult := func() *wrapperspb.StringValue { return &wrapperspb.StringValue{} }
+			attempts := 0
+			execute := func(ctx context.Context, input *wrapperspb.StringValue) (*wrapperspb.StringValue, error) {
+				_, err := workflow.ExecuteActivity(ctx, activity, input, newResult,
+					func(context.Context, *wrapperspb.StringValue) (*wrapperspb.StringValue, error) {
+						attempts++
+						if attempts == 1 || tt.failSecond {
+							return nil, workflow.NewActivityError("fixture_retry", "fixture attempt failed", nil)
+						}
+						return wrapperspb.String("fetched"), nil
+					})
+				if err != nil {
+					var failure *workflow.ActivityError
+					if !tt.failSecond || !errors.As(err, &failure) || failure.Code != "fixture_retry" {
+						return nil, err
+					}
+				}
+				return nil, workflow.Sleep(ctx, "normal-sleep", time.Hour)
+			}
+			store := stalledRetryTimerCleanup{f.records}
+			_, err := workflow.Run(ctx, store, options, nil, wrapperspb.String("request"), newResult, execute)
+			var retry *workflow.TimerPendingError
+			if !errors.As(err, &retry) || retry.TimerID != activity.GetRetryTimerId() {
+				t.Fatalf("first run pending error = %v", err)
+			}
+			time.Sleep(time.Until(retry.WakeAt))
+			_, err = workflow.Run(ctx, store, options, nil, wrapperspb.String("request"), newResult, execute)
+			var sleep *workflow.TimerPendingError
+			if !errors.As(err, &sleep) || sleep.TimerID != "normal-sleep" {
+				t.Fatalf("second run pending error = %v", err)
+			}
+
+			before := f.snapshot()
+			response, err := f.service(inspection.Options{
+				Now: func() time.Time { return retry.WakeAt.Add(10 * time.Minute) },
+			}).DescribeRun(ctx, &inspectionv1.DescribeRunRequest{Store: "engine", Key: run.Proto()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if attempts != 2 || len(response.GetActivities()) != 1 ||
+				response.GetActivities()[0].GetStatus() != tt.wantStatus ||
+				len(response.GetActivities()[0].GetAttempts()) != 2 {
+				t.Fatalf("activity evidence = %v", response.GetActivities())
+			}
+			if reason := response.GetPending(); reason.GetReason() != inspectionv1.RunPendingReason_RUN_PENDING_REASON_SLEEPING ||
+				reason.GetResourceId() != sleep.TimerID {
+				t.Fatalf("pending evidence = %v", reason)
+			}
+			retained := false
+			for _, timer := range response.GetTimers() {
+				if timer.GetKey().GetTimerId() == activity.GetRetryTimerId() {
+					retained = true
+					if timer.GetStatus() != temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED {
+						t.Fatalf("retry timer changed: %v", timer)
+					}
+				}
+			}
+			if !retained {
+				t.Fatal("retry timer disappeared from inspection")
+			}
+			retained = false
+			for _, event := range response.GetHistory() {
+				if event.GetEventId() == "timer/"+retry.TimerID+"/scheduled" {
+					retained = true
+				}
+			}
+			if !retained {
+				t.Fatal("retry timer disappeared from history")
+			}
+			limits := inspection.DefaultLimits()
+			limits.MaxRunRecords = 1
+			bounded, err := f.service(inspection.Options{
+				Limits: limits,
+				Now:    func() time.Time { return retry.WakeAt.Add(10 * time.Minute) },
+			}).DescribeRun(ctx, &inspectionv1.DescribeRunRequest{Store: "engine", Key: run.Proto()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bounded.GetTruncated() || len(bounded.GetTimers()) != 1 ||
+				bounded.GetTimers()[0].GetKey().GetTimerId() != retry.TimerID || bounded.GetPending() != nil {
+				t.Fatalf("bounded runtime evidence: timers=%v pending=%v truncated=%t", bounded.GetTimers(), bounded.GetPending(), bounded.GetTruncated())
+			}
+			assertUnchanged(t, before, f.snapshot())
+		})
+	}
+}
 
 func TestDescribeRunPendingReasons(t *testing.T) {
 	running := temporalessv1.WorkflowStatus_WORKFLOW_STATUS_IN_PROGRESS
@@ -318,5 +446,64 @@ func assertUnchanged(t *testing.T, before, after map[string][32]byte) {
 		if after[path] != digest {
 			t.Fatalf("inspection changed %s", path)
 		}
+	}
+}
+
+func TestPendingRequiresCompleteRelevantRecords(t *testing.T) {
+	for _, kind := range []string{"timers", "activities", "claims", "events only", "terminal"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			run := key("fixture:bounded-evidence", "r1")
+			if kind == "terminal" {
+				f.workflow(run, temporalessv1.WorkflowStatus_WORKFLOW_STATUS_COMPLETED, -time.Hour, duration(-time.Minute))
+			} else {
+				f.workflow(run, temporalessv1.WorkflowStatus_WORKFLOW_STATUS_IN_PROGRESS, -time.Hour, nil)
+			}
+			var wanted *inspectionv1.RunPendingState
+			switch kind {
+			case "timers", "terminal":
+				f.timer(run, "a-previous", temporalessv1.TimerKind_TIMER_KIND_SLEEP, temporalessv1.TimerStatus_TIMER_STATUS_FIRED, -time.Minute)
+				f.timer(run, "z-next", temporalessv1.TimerKind_TIMER_KIND_SLEEP, temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED, time.Minute)
+				if kind == "terminal" {
+					wanted = &inspectionv1.RunPendingState{Reason: inspectionv1.RunPendingReason_RUN_PENDING_REASON_TERMINAL}
+				}
+			case "activities":
+				f.activity(run, "a-previous", temporalessv1.ActivityStatus_ACTIVITY_STATUS_COMPLETED,
+					[]*temporalessv1.ActivityAttempt{attempt(1, -10*time.Minute, -9*time.Minute, "")}, nil)
+				f.activity(run, "z-next", temporalessv1.ActivityStatus_ACTIVITY_STATUS_RETRYING,
+					[]*temporalessv1.ActivityAttempt{attempt(1, -9*time.Minute, -8*time.Minute, "failed")}, at(time.Minute))
+			case "claims":
+				f.claim(run, "a-activity", temporalessv1.ClaimResourceType_CLAIM_RESOURCE_TYPE_ACTIVITY, time.Minute)
+				f.claim(run, "z-workflow", temporalessv1.ClaimResourceType_CLAIM_RESOURCE_TYPE_WORKFLOW, time.Minute)
+			case "events only":
+				f.event(run, "a-event", -time.Minute)
+				f.event(run, "z-event", -time.Second)
+				f.timer(run, "next-wake", temporalessv1.TimerKind_TIMER_KIND_SLEEP, temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED, time.Minute)
+				wanted = &inspectionv1.RunPendingState{Reason: inspectionv1.RunPendingReason_RUN_PENDING_REASON_SLEEPING, ResourceId: "next-wake", At: at(time.Minute)}
+			}
+			limits := inspection.DefaultLimits()
+			limits.MaxRunRecords = 1
+			service := f.service(inspection.Options{Limits: limits})
+			description, err := service.DescribeRun(context.Background(), &inspectionv1.DescribeRunRequest{Store: "engine", Key: run.Proto()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !description.GetTruncated() || len(description.GetHistory()) == 0 {
+				t.Fatalf("truncated=%t history=%d", description.GetTruncated(), len(description.GetHistory()))
+			}
+			if !proto.Equal(description.GetPending(), wanted) {
+				t.Errorf("DescribeRun pending = %v, want %v", description.GetPending(), wanted)
+			}
+			directory, err := service.ListWorkflowDirectory(context.Background(), &inspectionv1.ListWorkflowDirectoryRequest{Store: "engine", Namespace: run.Namespace})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(directory.GetEntries()) != 1 {
+				t.Fatalf("directory returned %d entries", len(directory.GetEntries()))
+			}
+			if got := directory.GetEntries()[0].GetPending(); !proto.Equal(got, wanted) {
+				t.Errorf("directory pending = %v, want %v", got, wanted)
+			}
+		})
 	}
 }

@@ -33,7 +33,7 @@ from typing import cast
 import pytest
 from connectrpc.code import Code
 from connectrpc.errors import ConnectError
-from connectrpc.method import IdempotencyLevel, MethodInfo
+from connectrpc.method import IdempotencyLevel, MethodInfo, StreamType
 from connectrpc.request import Headers, RequestContext
 
 from temporaless.v1 import temporaless_pb2
@@ -211,6 +211,7 @@ async def test_rpc_logger_includes_exact_procedure_for_every_outcome(
             input=temporaless_pb2.GetStoreCapabilitiesRequest,
             output=temporaless_pb2.GetStoreCapabilitiesResponse,
             idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
+            stream_type=StreamType.UNARY,
         ),
         http_method="POST",
         request_headers=Headers({"x-correlation-id": "correlation-123"}),
@@ -262,15 +263,41 @@ def test_connectstore_rpc_rejects_wrong_bearer(production_server) -> None:
 def test_connectstore_rpc_passes_auth_with_correct_bearer(production_server) -> None:
     """Right token reaches storage and returns a valid protobuf response."""
     port, token = production_server
+    headers = {"authorization": f"Bearer {token}"}
     status, body = _http_post(
         port,
         "/temporaless.v1.RecordStoreService/GetStoreCapabilities",
         temporaless_pb2.GetStoreCapabilitiesRequest().SerializeToString(),
-        headers={"authorization": f"Bearer {token}"},
+        headers=headers,
     )
     assert status == 200
     response = temporaless_pb2.GetStoreCapabilitiesResponse.FromString(body)
     assert response.claim_capability == temporaless_pb2.CLAIM_CAPABILITY_CREATE_ONLY_CLAIMS
+
+    key = temporaless_pb2.WorkflowKey(namespace="test", workflow_id="workflow", run_id="run")
+    record = temporaless_pb2.WorkflowRecord(
+        schema_version=temporaless_pb2.RECORD_SCHEMA_VERSION_WORKFLOW,
+        key=key,
+        workflow_type="workflow:test",
+        status=temporaless_pb2.WORKFLOW_STATUS_COMPLETED,
+    )
+    status, body = _http_post(
+        port,
+        "/temporaless.v1.RecordStoreService/PutWorkflow",
+        temporaless_pb2.PutWorkflowRequest(record=record).SerializeToString(),
+        headers=headers,
+    )
+    assert status == 200, body
+    status, body = _http_post(
+        port,
+        "/temporaless.v1.RecordStoreService/GetWorkflow",
+        temporaless_pb2.GetWorkflowRequest(key=key).SerializeToString(),
+        headers=headers,
+    )
+    assert status == 200, body
+    stored = temporaless_pb2.GetWorkflowResponse.FromString(body)
+    assert stored.found
+    assert stored.record == record
 
 
 def test_connectstore_rpc_rejects_oversized_authorized_body(production_server) -> None:

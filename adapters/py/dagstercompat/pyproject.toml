@@ -27,10 +27,9 @@ pythonpath = ["tests/gen"]
 
 [dependency-groups]
 dev = [
-    "connectrpc==0.12.1",
-    # connectrpc 0.12.1 breaks on protobuf-py 0.7.0 (removed protobuf.wkt names).
-    "protobuf-py<0.7",
-    "dagster==1.13.24",
+    "connectrpc==0.13.0",
+    # Dagster 1.13.27 is the last release that requires protobuf <7.
+    "dagster==1.13.27",
     "protobuf==6.33.6",
     "pytest>=9.1.1",
     "ruff>=0.16.0",

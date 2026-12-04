@@ -212,7 +212,7 @@ async def run_temporal_workflow(
         ):
             started_at = await env.get_current_time()
             result = await env.client.execute_workflow(
-                workflow_type.run,  # ty: ignore[unresolved-attribute]
+                workflow_type.run,  # ty: ignore[missing-attribute]
                 StringValue(value="AAPL"),
                 id=f"temporaless-{uuid4()}",
                 task_queue=TASK_QUEUE,

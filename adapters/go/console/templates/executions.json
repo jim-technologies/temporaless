@@ -182,7 +182,8 @@
           "run_id": "${ctx.run_id}",
           "tz": "${ctx.tz}"
         }
-      }
+      },
+      "options": { "search": true }
     },
     {
       "id": "payloads",

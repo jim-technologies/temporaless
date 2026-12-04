@@ -6,12 +6,12 @@
       "buf": {
         "pkg-path": "buf",
         "pkg-group": "buf",
-        "version": "1.73.0"
+        "version": "1.75.0"
       },
       "cargo": {
         "pkg-path": "cargo",
         "pkg-group": "rust",
-        "version": "1.99.0"
+        "version": "1.99.1"
       },
       "cargo-audit": {
         "pkg-path": "cargo-audit",
@@ -21,7 +21,7 @@
       "clippy": {
         "pkg-path": "clippy",
         "pkg-group": "rust",
-        "version": "1.99.0"
+        "version": "1.99.1"
       },
       "gcc-unwrapped": {
         "pkg-path": "gcc-unwrapped",
@@ -37,7 +37,7 @@
       "go": {
         "pkg-path": "go_1_27",
         "pkg-group": "go",
-        "version": "1.27.3"
+        "version": "1.27.4"
       },
       "libffi": {
         "pkg-path": "libffi"
@@ -45,30 +45,30 @@
       "nodejs": {
         "pkg-path": "nodejs",
         "pkg-group": "node",
-        "version": "24.21.0"
+        "version": "24.22.2"
       },
       "python314": {
         "pkg-path": "python314",
-        "version": "python3-3.14.8"
+        "version": "python3-3.14.10"
       },
       "rustc": {
         "pkg-path": "rustc",
         "pkg-group": "rust",
-        "version": "1.99.0"
+        "version": "1.99.1"
       },
       "rustfmt": {
         "pkg-path": "rustfmt",
         "pkg-group": "rust",
-        "version": "1.99.0"
+        "version": "1.99.1"
       },
       "trivy": {
         "pkg-path": "trivy",
         "pkg-group": "trivy",
-        "version": "0.76.0"
+        "version": "0.76.2"
       },
       "uv": {
         "pkg-path": "uv",
-        "version": ">=0.13.1"
+        "version": "0.13.7"
       }
     },
     "vars": {
@@ -89,19 +89,18 @@
     {
       "attr_path": "cargo-audit",
       "broken": false,
-      "derivation": "/nix/store/nyc1z2j0zv1x7717hmabwnjfkixk21ap-cargo-audit-0.22.2.drv",
+      "derivation": "/nix/store/cwjbr6zd9r5mfivnxxmg8c9y78vddhil-cargo-audit-0.22.2.drv",
       "description": "Audit Cargo.lock files for crates with security vulnerabilities",
       "install_id": "cargo-audit",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "cargo-audit-0.22.2",
       "pname": "cargo-audit",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.784081Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:32.997748Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -110,7 +109,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/dvw4rw7ky68bydpi099dn9vvfyij0sv7-cargo-audit-0.22.2"
+        "out": "/nix/store/l7hsaz8xnxmm8bclj75n6wqbbslvhwis-cargo-audit-0.22.2"
       },
       "system": "aarch64-darwin",
       "group": "audit",
@@ -119,19 +118,18 @@
     {
       "attr_path": "cargo-audit",
       "broken": false,
-      "derivation": "/nix/store/acnlidvd4w6nmwaf90195i8lrz9hh09h-cargo-audit-0.22.2.drv",
+      "derivation": "/nix/store/qz87mvxd6k5lj982y53qwjxd162sg1hx-cargo-audit-0.22.2.drv",
       "description": "Audit Cargo.lock files for crates with security vulnerabilities",
       "install_id": "cargo-audit",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "cargo-audit-0.22.2",
       "pname": "cargo-audit",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.161057Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.377235Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -140,7 +138,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/21hxh3lifji1zlij71nva6lmpwc7jd2j-cargo-audit-0.22.2"
+        "out": "/nix/store/jcgy3cwbfkwg74v19d2kli5qx6yvigpg-cargo-audit-0.22.2"
       },
       "system": "aarch64-linux",
       "group": "audit",
@@ -149,19 +147,18 @@
     {
       "attr_path": "cargo-audit",
       "broken": false,
-      "derivation": "/nix/store/afkivssxydk6r8anrj5l7x85phr24sxs-cargo-audit-0.22.2.drv",
+      "derivation": "/nix/store/whxwp8d7f7jinaakbfqgsj7mgnhw3rz8-cargo-audit-0.22.2.drv",
       "description": "Audit Cargo.lock files for crates with security vulnerabilities",
       "install_id": "cargo-audit",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "cargo-audit-0.22.2",
       "pname": "cargo-audit",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.613099Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.559809Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -170,7 +167,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/q0c3bfsn0raq7s8icvb7k441f9ddwxsi-cargo-audit-0.22.2"
+        "out": "/nix/store/xwn4ii2yrhl9wxqv9sr8nw2z0wg0p4r5-cargo-audit-0.22.2"
       },
       "system": "x86_64-linux",
       "group": "audit",
@@ -179,19 +176,18 @@
     {
       "attr_path": "gitleaks",
       "broken": false,
-      "derivation": "/nix/store/42dkhy99z4psi0n1fx72g7dcm3i22890-gitleaks-8.30.1.drv",
+      "derivation": "/nix/store/6c59kqdfl1hlxshjw3p5llqn2hxp12d2-gitleaks-8.30.1.drv",
       "description": "Scan git repos (or files) for secrets",
       "install_id": "gitleaks",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gitleaks-8.30.1",
       "pname": "gitleaks",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.844458Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.135394Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -200,7 +196,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/7zbpn90rg0b4j26zd1bbaab0bvsd0nzd-gitleaks-8.30.1"
+        "out": "/nix/store/bm9hb8w0xyx4vm65ypcy7zc6fvzc4pwy-gitleaks-8.30.1"
       },
       "system": "aarch64-darwin",
       "group": "audit",
@@ -209,19 +205,18 @@
     {
       "attr_path": "gitleaks",
       "broken": false,
-      "derivation": "/nix/store/xyv2v6kp360l5v2f9js8v3asivx2gy14-gitleaks-8.30.1.drv",
+      "derivation": "/nix/store/0m8w3wl40w5s0qdhfm4291iznpm0prli-gitleaks-8.30.1.drv",
       "description": "Scan git repos (or files) for secrets",
       "install_id": "gitleaks",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gitleaks-8.30.1",
       "pname": "gitleaks",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.242306Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.449327Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -230,7 +225,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/4cnpsk0yav46sj005fb2kgygj7pj4bsg-gitleaks-8.30.1"
+        "out": "/nix/store/4z27z7k43cpga70mh1wl3q5sw0mxsjk1-gitleaks-8.30.1"
       },
       "system": "aarch64-linux",
       "group": "audit",
@@ -239,19 +234,18 @@
     {
       "attr_path": "gitleaks",
       "broken": false,
-      "derivation": "/nix/store/cxz95iikw2yi0pk5z60ay7wvzhavdl0v-gitleaks-8.30.1.drv",
+      "derivation": "/nix/store/hvsdnqkhdrjiij511xs58x820rc5qzy5-gitleaks-8.30.1.drv",
       "description": "Scan git repos (or files) for secrets",
       "install_id": "gitleaks",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gitleaks-8.30.1",
       "pname": "gitleaks",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.640429Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.584559Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -260,7 +254,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/350dhvpsa71wyv8z0ar701nkz79kj5sx-gitleaks-8.30.1"
+        "out": "/nix/store/3j733b3yngda91i969cg6jsf6hvx78ix-gitleaks-8.30.1"
       },
       "system": "x86_64-linux",
       "group": "audit",
@@ -269,28 +263,27 @@
     {
       "attr_path": "buf",
       "broken": false,
-      "derivation": "/nix/store/liccdsgzm9vy5s4v3dp0g41vlj4ivzih-buf-1.73.0.drv",
+      "derivation": "/nix/store/5p87yz62pvpq4jrgc785sr5wijv5104f-buf-1.75.0.drv",
       "description": "Create consistent Protobuf APIs that preserve compatibility and comply with design best-practices",
       "install_id": "buf",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "buf-1.73.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "buf-1.75.0",
       "pname": "buf",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.778258Z",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T05:45:38.059669Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.73.0",
+      "version": "1.75.0",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/mzk53mxxrv9haz6wv3d3a31r3njapazh-buf-1.73.0"
+        "out": "/nix/store/7dc7a9slffzl71ar44gxdkp8322kzwzy-buf-1.75.0"
       },
       "system": "aarch64-darwin",
       "group": "buf",
@@ -299,28 +292,27 @@
     {
       "attr_path": "buf",
       "broken": false,
-      "derivation": "/nix/store/nqmymlncmxwbl383vfvhf8azngprcqqg-buf-1.73.0.drv",
+      "derivation": "/nix/store/07va5zbqmrkwwgs207l16cpqijg2f5bh-buf-1.75.0.drv",
       "description": "Create consistent Protobuf APIs that preserve compatibility and comply with design best-practices",
       "install_id": "buf",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "buf-1.73.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "buf-1.75.0",
       "pname": "buf",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.159989Z",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T06:10:02.640350Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.73.0",
+      "version": "1.75.0",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/cp7v21c6wc2l6p236gydm1wy07vf7xx7-buf-1.73.0"
+        "out": "/nix/store/gbdfc7gpdcal8wab28zivlx99an24lck-buf-1.75.0"
       },
       "system": "aarch64-linux",
       "group": "buf",
@@ -329,149 +321,57 @@
     {
       "attr_path": "buf",
       "broken": false,
-      "derivation": "/nix/store/5z70abv75bz70m5r5f3arhl0cdh7knfd-buf-1.73.0.drv",
+      "derivation": "/nix/store/mmx53z7b8lhwv3dafcnwbfcvpqxh9b6y-buf-1.75.0.drv",
       "description": "Create consistent Protobuf APIs that preserve compatibility and comply with design best-practices",
       "install_id": "buf",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "buf-1.73.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "name": "buf-1.75.0",
       "pname": "buf",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.612094Z",
+      "rev": "f9a75f41be3a74eab55d3a7679d34ad6cc0da977",
+      "rev_count": 1108983,
+      "rev_date": "2026-11-05T10:58:29Z",
+      "scrape_date": "2026-11-08T06:37:45.289530Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.73.0",
+      "version": "1.75.0",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/pmr621j6lqlwwnigynjicxn5pkrxsky1-buf-1.73.0"
+        "out": "/nix/store/rxpwhb4swl5bzlady2l3chihmrnrssk3-buf-1.75.0"
       },
       "system": "x86_64-linux",
       "group": "buf",
       "priority": 5
     },
     {
-      "attr_path": "go_1_27",
-      "broken": false,
-      "derivation": "/nix/store/j1jvy5hyp5x6mrrasmjw8i3g0b6k6h2s-go-1.27.3.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "go-1.27.3",
-      "pname": "go_1_27",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.845742Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "1.27.3",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/s5m10yz53f8778k4mi1irdqzy8iaqri1-go-1.27.3"
-      },
-      "system": "aarch64-darwin",
-      "group": "go",
-      "priority": 5
-    },
-    {
-      "attr_path": "go_1_27",
-      "broken": false,
-      "derivation": "/nix/store/4s0p9iaqyczl5hd1ky1f24rgc0pvp18x-go-1.27.3.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "go-1.27.3",
-      "pname": "go_1_27",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.254234Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "1.27.3",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/0940szmkaskjshd3z0gp2m2kfxcnc424-go-1.27.3"
-      },
-      "system": "aarch64-linux",
-      "group": "go",
-      "priority": 5
-    },
-    {
-      "attr_path": "go_1_27",
-      "broken": false,
-      "derivation": "/nix/store/4j90ccks30b6r79y4zp8lq8kcxgfxy3q-go-1.27.3.drv",
-      "description": "Go Programming language",
-      "install_id": "go",
-      "license": "BSD-3-Clause",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "go-1.27.3",
-      "pname": "go_1_27",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.648041Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "1.27.3",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/1fng2iqlx5y8rqvhjp9203mymzyny6cz-go-1.27.3"
-      },
-      "system": "x86_64-linux",
-      "group": "go",
-      "priority": 5
-    },
-    {
       "attr_path": "nodejs",
       "broken": false,
-      "derivation": "/nix/store/i2p2vcalxpyikyrihlf83ccvyn73rfg4-nodejs-24.21.0.drv",
+      "derivation": "/nix/store/255rbcvs2q5vqyy7pjqsrki6scc39bkl-nodejs-24.22.2.drv",
       "description": "Event-driven I/O framework for the V8 JavaScript engine",
       "install_id": "nodejs",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "nodejs-24.21.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "nodejs-24.22.2",
       "pname": "nodejs",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.001129Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.302653Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "24.21.0",
+      "version": "24.22.2",
       "outputs_to_install": [
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/i376rizbw75rswsg2qlk47wj4zz3biqq-nodejs-24.21.0"
+        "out": "/nix/store/vxh4ylwcdwyqhils1q6084ih7l5qinwk-nodejs-24.22.2"
       },
       "system": "aarch64-darwin",
       "group": "node",
@@ -480,29 +380,28 @@
     {
       "attr_path": "nodejs",
       "broken": false,
-      "derivation": "/nix/store/pbpcbj48qdzmxzlj4p4mnfy226dq09h7-nodejs-24.21.0.drv",
+      "derivation": "/nix/store/l19p5v6lqdx0p188xkqayxld6b3iqgdp-nodejs-24.22.2.drv",
       "description": "Event-driven I/O framework for the V8 JavaScript engine",
       "install_id": "nodejs",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "nodejs-24.21.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "nodejs-24.22.2",
       "pname": "nodejs",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.650310Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.608332Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "24.21.0",
+      "version": "24.22.2",
       "outputs_to_install": [
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/6vlx51wp6rjcsb1gcx54hfb7ndf3k2h8-nodejs-24.21.0"
+        "out": "/nix/store/pl77fywj3l09rzgsssy5drc52lpk9n0d-nodejs-24.22.2"
       },
       "system": "aarch64-linux",
       "group": "node",
@@ -511,30 +410,28 @@
     {
       "attr_path": "nodejs",
       "broken": false,
-      "derivation": "/nix/store/a7mzwdph5vkavini0lj77xph53qhgjlf-nodejs-24.21.0.drv",
+      "derivation": "/nix/store/my4m3k693hpr9cf87fnlidwqc84z1vvj-nodejs-24.22.2.drv",
       "description": "Event-driven I/O framework for the V8 JavaScript engine",
       "install_id": "nodejs",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "nodejs-24.21.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "nodejs-24.22.2",
       "pname": "nodejs",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.913885Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.740816Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "24.21.0",
+      "version": "24.22.2",
       "outputs_to_install": [
-        "out",
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/j1j9b0w3mhpccdli73ycj5w7nf6fkzqz-nodejs-24.21.0"
+        "out": "/nix/store/3kfmdqn711fqcc2y1qnjssancqf7b36l-nodejs-24.22.2"
       },
       "system": "x86_64-linux",
       "group": "node",
@@ -543,28 +440,27 @@
     {
       "attr_path": "cargo",
       "broken": false,
-      "derivation": "/nix/store/17p2wlnyfw5hcp1m9xw27sxca87sgd8j-cargo-1.99.0.drv",
+      "derivation": "/nix/store/x3542wr4wpzrpx1dqg955rk72l43hp9r-cargo-1.99.1.drv",
       "description": "Downloads your Rust project's dependencies and builds your project",
       "install_id": "cargo",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "cargo-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-1.99.1",
       "pname": "cargo",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.784052Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:32.997720Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/8wx8ik9zkw9yhgaa3b2nzb0vbm82wxj5-cargo-1.99.0"
+        "out": "/nix/store/pbzrwqjzlp20f7ikk5l16zsz7041f5lp-cargo-1.99.1"
       },
       "system": "aarch64-darwin",
       "group": "rust",
@@ -573,28 +469,27 @@
     {
       "attr_path": "cargo",
       "broken": false,
-      "derivation": "/nix/store/xf6xlk6a3srh7admlsfddsr54r0bmwbf-cargo-1.99.0.drv",
+      "derivation": "/nix/store/1nsn97k369s93g90wkjbirlrhkb9am1p-cargo-1.99.1.drv",
       "description": "Downloads your Rust project's dependencies and builds your project",
       "install_id": "cargo",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "cargo-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-1.99.1",
       "pname": "cargo",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.161007Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.377207Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/ncm2in4gd8s5gggz212qy21jx83ph0c1-cargo-1.99.0"
+        "out": "/nix/store/5mgvxfka6ypzva3p3jxipf9hscgc3k9r-cargo-1.99.1"
       },
       "system": "aarch64-linux",
       "group": "rust",
@@ -603,28 +498,27 @@
     {
       "attr_path": "cargo",
       "broken": false,
-      "derivation": "/nix/store/bdmb49af716r2micrhahqs3893gpabys-cargo-1.99.0.drv",
+      "derivation": "/nix/store/yddasfn48sfij7df9s9si9h6qz4rr863-cargo-1.99.1.drv",
       "description": "Downloads your Rust project's dependencies and builds your project",
       "install_id": "cargo",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "cargo-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "cargo-1.99.1",
       "pname": "cargo",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.613072Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.559783Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/1jwkiz96iwqdhm4bh2hvgd86ysb0b67q-cargo-1.99.0"
+        "out": "/nix/store/c2ii5nkzv440xj9igxsd49i8f5y2vr6f-cargo-1.99.1"
       },
       "system": "x86_64-linux",
       "group": "rust",
@@ -633,28 +527,27 @@
     {
       "attr_path": "clippy",
       "broken": false,
-      "derivation": "/nix/store/vpd0l3jb3nl1lx5a0rlx630a6k00fg7d-clippy-1.99.0.drv",
+      "derivation": "/nix/store/js8vczs3xzm3gkx4iysycvmhzlrlb5hj-clippy-1.99.1.drv",
       "description": "Bunch of lints to catch common mistakes and improve your Rust code",
       "install_id": "clippy",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "clippy-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "clippy-1.99.1",
       "pname": "clippy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.795626Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.093102Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/38jhx9c3dl58iqz22wpca8yijzcnhs7p-clippy-1.99.0"
+        "out": "/nix/store/iy1y0jds2l1nn22rks4va7crg8r835bn-clippy-1.99.1"
       },
       "system": "aarch64-darwin",
       "group": "rust",
@@ -663,29 +556,28 @@
     {
       "attr_path": "clippy",
       "broken": false,
-      "derivation": "/nix/store/9qmbninsqcq5bnykpa0730rdcvq9jnms-clippy-1.99.0.drv",
+      "derivation": "/nix/store/613xvl8xrs9b1jqck9fddh8xh66br981-clippy-1.99.1.drv",
       "description": "Bunch of lints to catch common mistakes and improve your Rust code",
       "install_id": "clippy",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "clippy-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "clippy-1.99.1",
       "pname": "clippy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.167187Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.418792Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "debug": "/nix/store/p16lv9xsqb2m5cgl31caxz8m6aizbpiv-clippy-1.99.0-debug",
-        "out": "/nix/store/z64a43vfwk6lizpx619l0rahmfnlcykp-clippy-1.99.0"
+        "debug": "/nix/store/bqw3fh37gix72bxzmc56s8izi9dqazhz-clippy-1.99.1-debug",
+        "out": "/nix/store/r5qaimcqxjq82npphfrm85ldda5iswvz-clippy-1.99.1"
       },
       "system": "aarch64-linux",
       "group": "rust",
@@ -694,29 +586,28 @@
     {
       "attr_path": "clippy",
       "broken": false,
-      "derivation": "/nix/store/7whzsn5dwg6srkgjsy3jklb93qqdwla1-clippy-1.99.0.drv",
+      "derivation": "/nix/store/01mw9ypxi265c99j2lp31rr5yayps8x1-clippy-1.99.1.drv",
       "description": "Bunch of lints to catch common mistakes and improve your Rust code",
       "install_id": "clippy",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "clippy-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "clippy-1.99.1",
       "pname": "clippy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.619339Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.566058Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "debug": "/nix/store/qi6d18w681d2hv50vzbaflk0b5wr61p0-clippy-1.99.0-debug",
-        "out": "/nix/store/q9xqv556sz6pcxqp4bbk5v3mlxnqsg38-clippy-1.99.0"
+        "debug": "/nix/store/lwdzyk6wnangyl7jzj2b0sqymkb9fcb4-clippy-1.99.1-debug",
+        "out": "/nix/store/0x4hw59xdvzm6v79m1rz84a7j2j2yh0z-clippy-1.99.1"
       },
       "system": "x86_64-linux",
       "group": "rust",
@@ -725,31 +616,30 @@
     {
       "attr_path": "rustc",
       "broken": false,
-      "derivation": "/nix/store/6pg1za94s9c81ss780q1qazkh39zcf61-rustc-wrapper-1.99.0.drv",
+      "derivation": "/nix/store/3k2gjww2y6y1id97n161an5s7gynawir-rustc-wrapper-1.99.1.drv",
       "description": "Safe, concurrent, practical language (wrapper script)",
       "install_id": "rustc",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustc-wrapper-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustc-wrapper-1.99.1",
       "pname": "rustc",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.207665Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.707062Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "man",
         "out"
       ],
       "outputs": {
-        "doc": "/nix/store/z9a9064mxbfqgm0d36d5qgzmi67i2csf-rustc-wrapper-1.99.0-doc",
-        "man": "/nix/store/qz0jj1dy7m7iilmz4sfbv9v77iq4j1rc-rustc-wrapper-1.99.0-man",
-        "out": "/nix/store/kivknb4q8cs9z7fjl5gjz4v9n1vm0gi4-rustc-wrapper-1.99.0"
+        "doc": "/nix/store/3ry6d4zg18pxhafvm0sa6b3vd0wvas26-rustc-wrapper-1.99.1-doc",
+        "man": "/nix/store/lpinbm388zhpakdxcrmy99q2csjixsvk-rustc-wrapper-1.99.1-man",
+        "out": "/nix/store/h35x7ybiw8jnbvsab9w6ibnwi2q5xh24-rustc-wrapper-1.99.1"
       },
       "system": "aarch64-darwin",
       "group": "rust",
@@ -758,31 +648,30 @@
     {
       "attr_path": "rustc",
       "broken": false,
-      "derivation": "/nix/store/vsdsnjl6v1ady1njfjnw99l3j8fhfhgq-rustc-wrapper-1.99.0.drv",
+      "derivation": "/nix/store/vhn3rndm83lzxqaa2rhm0h6yk9flwwa5-rustc-wrapper-1.99.1.drv",
       "description": "Safe, concurrent, practical language (wrapper script)",
       "install_id": "rustc",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustc-wrapper-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustc-wrapper-1.99.1",
       "pname": "rustc",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.803225Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.791568Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "man",
         "out"
       ],
       "outputs": {
-        "doc": "/nix/store/s36ls0cyq0ghzsw13bmi71597haqiip6-rustc-wrapper-1.99.0-doc",
-        "man": "/nix/store/zawa3pcszqhl1ws2s64kjimvs4rd4042-rustc-wrapper-1.99.0-man",
-        "out": "/nix/store/c4svgcgjzph9cy4r1fbq5hh9g55krv5r-rustc-wrapper-1.99.0"
+        "doc": "/nix/store/9hbmwm0nkf0sl09jp8s7g0fj1ymsl7la-rustc-wrapper-1.99.1-doc",
+        "man": "/nix/store/jsfrl54g7fdjgn02llgmm9sfizp39a6b-rustc-wrapper-1.99.1-man",
+        "out": "/nix/store/gpba2i84yavbcsj4idsjhsdyzfzff1kd-rustc-wrapper-1.99.1"
       },
       "system": "aarch64-linux",
       "group": "rust",
@@ -791,31 +680,30 @@
     {
       "attr_path": "rustc",
       "broken": false,
-      "derivation": "/nix/store/1wlq7f27hfii89rnf652xyxxagzc3mpz-rustc-wrapper-1.99.0.drv",
+      "derivation": "/nix/store/37hxjf23p2rn3z4xp3xqd252pql642ka-rustc-wrapper-1.99.1.drv",
       "description": "Safe, concurrent, practical language (wrapper script)",
       "install_id": "rustc",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustc-wrapper-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustc-wrapper-1.99.1",
       "pname": "rustc",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:53.066590Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.902410Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "man",
         "out"
       ],
       "outputs": {
-        "doc": "/nix/store/33r9ir62qjxhxx9fm8r5k4w61m1sdm4r-rustc-wrapper-1.99.0-doc",
-        "man": "/nix/store/riirapln237pmnv38sipixvn6gis3cn7-rustc-wrapper-1.99.0-man",
-        "out": "/nix/store/6l9kbzxwq9ij2lcmwl2qb1jdpqisjr8l-rustc-wrapper-1.99.0"
+        "doc": "/nix/store/139skn5v3d21l02fssq8jajhnfc4dypp-rustc-wrapper-1.99.1-doc",
+        "man": "/nix/store/lap61i3rjk4h9phdv771a2fhf14a2zhp-rustc-wrapper-1.99.1-man",
+        "out": "/nix/store/zhr33g0ywz0jw6f4gja3j3pqm8a0sf87-rustc-wrapper-1.99.1"
       },
       "system": "x86_64-linux",
       "group": "rust",
@@ -824,28 +712,27 @@
     {
       "attr_path": "rustfmt",
       "broken": false,
-      "derivation": "/nix/store/9ng69njiyda315y7gkf9hhxcm618cwzq-rustfmt-1.99.0.drv",
+      "derivation": "/nix/store/s79vm05ybs7qvax0ccsw5fisparpi05a-rustfmt-1.99.1.drv",
       "description": "Tool for formatting Rust code according to style guidelines",
       "install_id": "rustfmt",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustfmt-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustfmt-1.99.1",
       "pname": "rustfmt",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.207700Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.707105Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/6gh7hirqcczfahd030f21idwlxmvpnfh-rustfmt-1.99.0"
+        "out": "/nix/store/5hnc5n3xjbgfrib4sxhzpxfp56p7gph1-rustfmt-1.99.1"
       },
       "system": "aarch64-darwin",
       "group": "rust",
@@ -854,28 +741,27 @@
     {
       "attr_path": "rustfmt",
       "broken": false,
-      "derivation": "/nix/store/1d4n54azg3nbv29r4m81bamagh0nqxmm-rustfmt-1.99.0.drv",
+      "derivation": "/nix/store/56k51kjgpnfsi0g0yzv62zzf4ddzal28-rustfmt-1.99.1.drv",
       "description": "Tool for formatting Rust code according to style guidelines",
       "install_id": "rustfmt",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustfmt-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustfmt-1.99.1",
       "pname": "rustfmt",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.803262Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.791606Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/ji3xy0l4zksc0a3s9v9xxifhlyrxr854-rustfmt-1.99.0"
+        "out": "/nix/store/izg8xgb86vggsyzd9rs96w2jiyzjwl9j-rustfmt-1.99.1"
       },
       "system": "aarch64-linux",
       "group": "rust",
@@ -884,28 +770,27 @@
     {
       "attr_path": "rustfmt",
       "broken": false,
-      "derivation": "/nix/store/45y6x0irzkii98nki3gzdg4cwwm19i57-rustfmt-1.99.0.drv",
+      "derivation": "/nix/store/7fipgy0bbczczxvlzpfvx3ljnvfnrj3b-rustfmt-1.99.1.drv",
       "description": "Tool for formatting Rust code according to style guidelines",
       "install_id": "rustfmt",
       "license": "[ MIT, Apache-2.0 ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "rustfmt-1.99.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "rustfmt-1.99.1",
       "pname": "rustfmt",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:53.066627Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.902447Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "1.99.0",
+      "version": "1.99.1",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/zfrqd9ahnccql0zgzgc5swwi4zmm14zl-rustfmt-1.99.0"
+        "out": "/nix/store/3kr36w0awz5q8yia6nwcriaj3f0065qw-rustfmt-1.99.1"
       },
       "system": "x86_64-linux",
       "group": "rust",
@@ -914,19 +799,18 @@
     {
       "attr_path": "gcc-unwrapped",
       "broken": false,
-      "derivation": "/nix/store/7kg76l9d372h4lvdsayqspyfss5h56q6-gcc-16.2.0.drv",
+      "derivation": "/nix/store/d4a8fy7ldg4z6awqz4pbrr3yqk67s6i1-gcc-16.2.0.drv",
       "description": "GNU Compiler Collection, version 16.2.0",
       "install_id": "gcc-unwrapped",
       "license": "GPL-3.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gcc-16.2.0",
       "pname": "gcc-unwrapped",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.842595Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.133378Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -936,10 +820,10 @@
         "out"
       ],
       "outputs": {
-        "info": "/nix/store/f22lkg82d6ah0pn9h0y5sr37c63kl0mh-gcc-16.2.0-info",
-        "lib": "/nix/store/w26k7cbs892m7f9mrbcjgxw9wjrlhf6i-gcc-16.2.0-lib",
-        "man": "/nix/store/xm6bz0np7i8xf50lnh01l4y6la62f8jv-gcc-16.2.0-man",
-        "out": "/nix/store/xvryzym558v6sp33xhxrphzd070cims6-gcc-16.2.0"
+        "info": "/nix/store/365pja6ihsf45q4ny39xx18i6w8hgp8m-gcc-16.2.0-info",
+        "lib": "/nix/store/nq8srs67hlqy3mm24pbyllwsb2cvc6n8-gcc-16.2.0-lib",
+        "man": "/nix/store/hrpnds98qfzr09fd3r7c4sh8qzvryx9m-gcc-16.2.0-man",
+        "out": "/nix/store/a060hknnh4kx3m32xzndgz2b041zqzvx-gcc-16.2.0"
       },
       "system": "aarch64-darwin",
       "group": "toplevel",
@@ -948,19 +832,18 @@
     {
       "attr_path": "gcc-unwrapped",
       "broken": false,
-      "derivation": "/nix/store/0bixqgf2ikzib48n8pvni8g07a8gfpyd-gcc-16.2.0.drv",
+      "derivation": "/nix/store/0sgp14nm5vxrdsj50kh7g518ilcmnp0b-gcc-16.2.0.drv",
       "description": "GNU Compiler Collection, version 16.2.0",
       "install_id": "gcc-unwrapped",
       "license": "GPL-3.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gcc-16.2.0",
       "pname": "gcc-unwrapped",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.239989Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.446827Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -969,16 +852,15 @@
         "man",
         "out",
         "out",
-        "out",
         "out"
       ],
       "outputs": {
-        "checksum": "/nix/store/nyj231kpign98pdp1l8p550gmpx3a8nf-gcc-16.2.0-checksum",
-        "info": "/nix/store/90srymbkq3j7zf01s6bnd80nnfq3gjxf-gcc-16.2.0-info",
-        "lib": "/nix/store/nhrkwapk0zzzmc8x1f2k24qpyz9gy5qb-gcc-16.2.0-lib",
-        "libgcc": "/nix/store/c1h1q4h9bfmb5d0w342qwjmhw8cxkxzc-gcc-16.2.0-libgcc",
-        "man": "/nix/store/qq2p64zmz6h9dp4w9hfm2w969llwlfvb-gcc-16.2.0-man",
-        "out": "/nix/store/812525ks0y12m1nzrxwlrnq945skg7ll-gcc-16.2.0"
+        "checksum": "/nix/store/2cfgs4sjv4qm5x6kqq1gp4vjldzr30bs-gcc-16.2.0-checksum",
+        "info": "/nix/store/d5pkf2jrlsyk2x528j4kx9sd4qd1ic70-gcc-16.2.0-info",
+        "lib": "/nix/store/w79cl5jdx1hggkmy4miwhb1j9w1pb7qg-gcc-16.2.0-lib",
+        "libgcc": "/nix/store/0hhgbij2wvdb35m9awyd6n90jd1rxx82-gcc-16.2.0-libgcc",
+        "man": "/nix/store/fkvg25rn78kr8j394lyz1sc255ak8kd9-gcc-16.2.0-man",
+        "out": "/nix/store/wyd2h6nx376rh0wlhgchx5s9myabmvc2-gcc-16.2.0"
       },
       "system": "aarch64-linux",
       "group": "toplevel",
@@ -987,19 +869,18 @@
     {
       "attr_path": "gcc-unwrapped",
       "broken": false,
-      "derivation": "/nix/store/zwiwmjr7hfk6vh8lhyg01g5mdyk2wl9i-gcc-16.2.0.drv",
+      "derivation": "/nix/store/n4lbdlpnkqgvl5x2mbvxmjl14sbcl4l0-gcc-16.2.0.drv",
       "description": "GNU Compiler Collection, version 16.2.0",
       "install_id": "gcc-unwrapped",
       "license": "GPL-3.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "gcc-16.2.0",
       "pname": "gcc-unwrapped",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.638099Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.582377Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -1008,16 +889,15 @@
         "man",
         "out",
         "out",
-        "out",
         "out"
       ],
       "outputs": {
-        "checksum": "/nix/store/psjwfz0sv8j6nlibf8dlknq8g0jyi5h1-gcc-16.2.0-checksum",
-        "info": "/nix/store/xj5g6k1qxb4ny74kdsylm0cpq6ql8v1b-gcc-16.2.0-info",
-        "lib": "/nix/store/7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib",
-        "libgcc": "/nix/store/3sj8msrsym648f35mk3gb3pp385hhk8r-gcc-16.2.0-libgcc",
-        "man": "/nix/store/vvsb7b3ra3z82ayay5wlp7wn10ggj98w-gcc-16.2.0-man",
-        "out": "/nix/store/xpaz3fi6ibqxb9sla4gjlp0c82v566y8-gcc-16.2.0"
+        "checksum": "/nix/store/jvqk5clhwawvcdyrp089vlak9kgqlbsv-gcc-16.2.0-checksum",
+        "info": "/nix/store/whzrp947lysl8wsnh7i0wqlf3xnb3k4s-gcc-16.2.0-info",
+        "lib": "/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib",
+        "libgcc": "/nix/store/qk6cz4ba571znqrsyhma192y8h50yi05-gcc-16.2.0-libgcc",
+        "man": "/nix/store/f409pgyzybxawq09sdnps19rmbki1kdj-gcc-16.2.0-man",
+        "out": "/nix/store/rp1zq1p0rjfdg99rb2cfs14871y6cqaj-gcc-16.2.0"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1026,19 +906,18 @@
     {
       "attr_path": "libffi",
       "broken": false,
-      "derivation": "/nix/store/gcj5c58k3286f1l6zh38p4mxdh1rxhc2-libffi-40.drv",
+      "derivation": "/nix/store/493d98w9awyh14najx72wnvyzgq853qm-libffi-40.drv",
       "description": "Foreign function call interface library",
       "install_id": "libffi",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "libffi-40",
       "pname": "libffi",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:28.959324Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.248105Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -1047,13 +926,14 @@
         "man",
         "out",
         "out",
+        "out",
         "out"
       ],
       "outputs": {
-        "dev": "/nix/store/3nqxvb01wjv39wzj5szq1lcmbfgmp8c5-libffi-40-dev",
-        "info": "/nix/store/35xcb8nxwm9fidq7gm96wj7mdryb7mpd-libffi-40-info",
-        "man": "/nix/store/vjk219l5x61zslzp9q5569ls202jk3mx-libffi-40-man",
-        "out": "/nix/store/ny6fr09ndka7swhqrgnkri2n36vr7nsq-libffi-40"
+        "dev": "/nix/store/ydjxvmpgv50bg97lgny7bzrqwvxljahs-libffi-40-dev",
+        "info": "/nix/store/8py151wgn2vp62plig95n8g3vj2jdylp-libffi-40-info",
+        "man": "/nix/store/wszhhb4ijvh9ypwsm2zkydqs82iagf0z-libffi-40-man",
+        "out": "/nix/store/h3j9xwwkqcwpg5bh507mj6z0kdarbksp-libffi-40"
       },
       "system": "aarch64-darwin",
       "group": "toplevel",
@@ -1062,19 +942,18 @@
     {
       "attr_path": "libffi",
       "broken": false,
-      "derivation": "/nix/store/7jmk91vw1v285njl1j7ifk43fbbidb9k-libffi-3.8.0.drv",
+      "derivation": "/nix/store/c82xgv0dv9zncwfdh49iqq3wiywd4lsw-libffi-3.8.0.drv",
       "description": "Foreign function call interface library",
       "install_id": "libffi",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "libffi-3.8.0",
       "pname": "libffi",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.346880Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.572826Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -1084,13 +963,14 @@
         "out",
         "out",
         "out",
+        "out",
         "out"
       ],
       "outputs": {
-        "dev": "/nix/store/m8ac7sx11m7vd5pk8ssqxydpdr8kl71y-libffi-3.8.0-dev",
-        "info": "/nix/store/fm50lhqflqvc7chi5mjydkicnw93sykw-libffi-3.8.0-info",
-        "man": "/nix/store/2a29f1ad5w1s6ki3bvarqcr50mnf0i8d-libffi-3.8.0-man",
-        "out": "/nix/store/v6jjr80v6d0v1379fyilzi38ava7rygz-libffi-3.8.0"
+        "dev": "/nix/store/bbawncs5wsnwwgl9r8bbxpchagp45j8a-libffi-3.8.0-dev",
+        "info": "/nix/store/rs49b32n16aicwg2kyn4mjwz3n5m7l6d-libffi-3.8.0-info",
+        "man": "/nix/store/rf8qph160gbxbvkk982199l7gpn5fkzr-libffi-3.8.0-man",
+        "out": "/nix/store/3l8x8a3nimjhn2z0yyb87xll8fry0sss-libffi-3.8.0"
       },
       "system": "aarch64-linux",
       "group": "toplevel",
@@ -1099,19 +979,18 @@
     {
       "attr_path": "libffi",
       "broken": false,
-      "derivation": "/nix/store/wf096bzvryjnhbb6vi68m4h3qj00954v-libffi-3.8.0.drv",
+      "derivation": "/nix/store/8yl01qjc1pcrfv0m6hhn9vclq78pqi6s-libffi-3.8.0.drv",
       "description": "Foreign function call interface library",
       "install_id": "libffi",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
       "name": "libffi-3.8.0",
       "pname": "libffi",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:52.739746Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.702317Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
@@ -1121,13 +1000,15 @@
         "out",
         "out",
         "out",
+        "out",
+        "out",
         "out"
       ],
       "outputs": {
-        "dev": "/nix/store/y8ynp6qk78snj13vnvx3bd03jnqw6mf6-libffi-3.8.0-dev",
-        "info": "/nix/store/wnxdlarkcwmmf8q010ld0ai7b2gp2d7z-libffi-3.8.0-info",
-        "man": "/nix/store/ib60pprjdnvdk781c6k51nbziaac92qw-libffi-3.8.0-man",
-        "out": "/nix/store/pfds9zw10xksh0zr7qplqg1lj9avs2gz-libffi-3.8.0"
+        "dev": "/nix/store/aw8daxmlq6rcmhz0ydvhhi6adcaidw24-libffi-3.8.0-dev",
+        "info": "/nix/store/gjjr9mw3q7vn22whj1c43g7zylsqhn38-libffi-3.8.0-info",
+        "man": "/nix/store/v9fk5zk00q7h01i5zyvxljr659dc4vx5-libffi-3.8.0-man",
+        "out": "/nix/store/zy879gpqy4w1yyzf1q0cbfkpa9fvs7xf-libffi-3.8.0"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1136,30 +1017,29 @@
     {
       "attr_path": "python314",
       "broken": false,
-      "derivation": "/nix/store/sahyb0s7yi9wb0mmb7gk4i0lg3i897qq-python3-3.14.8.drv",
+      "derivation": "/nix/store/dilqzwvm5r8i3jk97hkw6z4qhqiv5x47-python3-3.14.10.drv",
       "description": "High-level dynamically-typed programming language",
       "install_id": "python314",
       "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "python3-3.14.8",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "python3-3.14.10",
       "pname": "python314",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.126758Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.558288Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "python3-3.14.8",
+      "version": "python3-3.14.10",
       "outputs_to_install": [
         "out",
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/0jb1qn7qnpbz8774mq5k2c1p84gp0x76-python3-3.14.8"
+        "out": "/nix/store/3j0hvszcqcb2vwm5dz0xxfb06cx49k86-python3-3.14.10"
       },
       "system": "aarch64-darwin",
       "group": "toplevel",
@@ -1168,32 +1048,32 @@
     {
       "attr_path": "python314",
       "broken": false,
-      "derivation": "/nix/store/53q2g0a8zwlfj1hksivjxqf32q3rn1yq-python3-3.14.8.drv",
+      "derivation": "/nix/store/vwva0ry8w9ch0ag7l1xlhnkvjhawc0ly-python3-3.14.10.drv",
       "description": "High-level dynamically-typed programming language",
       "install_id": "python314",
       "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "python3-3.14.8",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "python3-3.14.10",
       "pname": "python314",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.747380Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.722558Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "python3-3.14.8",
+      "version": "python3-3.14.10",
       "outputs_to_install": [
+        "out",
         "out",
         "out",
         "out",
         "out"
       ],
       "outputs": {
-        "debug": "/nix/store/l8kl41zr8hgr8rwhahnaxrrpykyhddrk-python3-3.14.8-debug",
-        "out": "/nix/store/lq2fsnmg0q3y0vlxn91w8s8wvj1m6fld-python3-3.14.8"
+        "debug": "/nix/store/gqzslfifhbr7h8fk8agryj27n2xhq59p-python3-3.14.10-debug",
+        "out": "/nix/store/9zyabiswyisqky2gd1d3z1ig5rm7dd94-python3-3.14.10"
       },
       "system": "aarch64-linux",
       "group": "toplevel",
@@ -1202,32 +1082,33 @@
     {
       "attr_path": "python314",
       "broken": false,
-      "derivation": "/nix/store/w1svn0lba9gv480i37z2q97yi4155mlr-python3-3.14.8.drv",
+      "derivation": "/nix/store/y1k1zfpizwmhv944zzan7rx322ry2vcw-python3-3.14.10.drv",
       "description": "High-level dynamically-typed programming language",
       "install_id": "python314",
       "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "python3-3.14.8",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "python3-3.14.10",
       "pname": "python314",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:53.010005Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.842468Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "python3-3.14.8",
+      "version": "python3-3.14.10",
       "outputs_to_install": [
+        "out",
+        "out",
         "out",
         "out",
         "out",
         "out"
       ],
       "outputs": {
-        "debug": "/nix/store/wspkap7vq09k1cv7ymqbv3fdmk0sybfy-python3-3.14.8-debug",
-        "out": "/nix/store/xahxrjs30p3mw0a42bqg9ikgkikskw8m-python3-3.14.8"
+        "debug": "/nix/store/9gm28616byzvask3v2rima0ci54dv5d1-python3-3.14.10-debug",
+        "out": "/nix/store/bya4ansy58az5133kryqp2cvrxbnz8qy-python3-3.14.10"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1236,30 +1117,28 @@
     {
       "attr_path": "uv",
       "broken": false,
-      "derivation": "/nix/store/29p5hsm3dvg6fnal9pppgh7d8gjx2ja8-uv-0.13.1.drv",
+      "derivation": "/nix/store/ipr3li092s4gzyvsrckkpk5w5zbdpjhg-uv-0.13.7.drv",
       "description": "Extremely fast Python package installer and resolver, written in Rust",
       "install_id": "uv",
       "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "uv-0.13.1",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "uv-0.13.7",
       "pname": "uv",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.306619Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.812091Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.13.1",
+      "version": "0.13.7",
       "outputs_to_install": [
-        "out",
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/5wd02grqz8aprq88y8mi7207afx0fzng-uv-0.13.1"
+        "out": "/nix/store/1j8139vadw4sg5xx8wdcakbkc4rmsdlg-uv-0.13.7"
       },
       "system": "aarch64-darwin",
       "group": "toplevel",
@@ -1268,30 +1147,28 @@
     {
       "attr_path": "uv",
       "broken": false,
-      "derivation": "/nix/store/5nd4qwik6vdk9vbkx3a8mkzd6bi5b5kp-uv-0.13.1.drv",
+      "derivation": "/nix/store/4k33y8rfnqrc8zhdb9cai1fcs95vz5aa-uv-0.13.7.drv",
       "description": "Extremely fast Python package installer and resolver, written in Rust",
       "install_id": "uv",
       "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "uv-0.13.1",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "uv-0.13.7",
       "pname": "uv",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.896819Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.894839Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.13.1",
+      "version": "0.13.7",
       "outputs_to_install": [
-        "out",
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/fq5dfc6yj7cpg6i9qi588ffi2x73q6ag-uv-0.13.1"
+        "out": "/nix/store/pc36l7rbyvx50sv6wm1y08wkw8qj2bqp-uv-0.13.7"
       },
       "system": "aarch64-linux",
       "group": "toplevel",
@@ -1300,30 +1177,28 @@
     {
       "attr_path": "uv",
       "broken": false,
-      "derivation": "/nix/store/6d86y4rv2glbbzkj7y90d3qq2i488v6z-uv-0.13.1.drv",
+      "derivation": "/nix/store/6shyz8kv0a3bpvq7yba4zl8b2lff6amn-uv-0.13.7.drv",
       "description": "Extremely fast Python package installer and resolver, written in Rust",
       "install_id": "uv",
       "license": "[ Apache-2.0, MIT ]",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "uv-0.13.1",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "uv-0.13.7",
       "pname": "uv",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:53.153768Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.990354Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.13.1",
+      "version": "0.13.7",
       "outputs_to_install": [
-        "out",
         "out",
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/07gw2d21ivy19hgjj8wmyqhf338gqzdj-uv-0.13.1"
+        "out": "/nix/store/9nvvwcmpp4vg28biqg9jhrlnvijwilwj-uv-0.13.7"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1332,28 +1207,27 @@
     {
       "attr_path": "trivy",
       "broken": false,
-      "derivation": "/nix/store/73hna4rzjwkvpn8qh51fl4yab7r664y4-trivy-0.76.0.drv",
+      "derivation": "/nix/store/2w1f4kbc4sv60armxh828ka1zchj46kq-trivy-0.76.2.drv",
       "description": "Simple and comprehensive vulnerability scanner for containers, suitable for CI",
       "install_id": "trivy",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "trivy-0.76.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "trivy-0.76.2",
       "pname": "trivy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T05:50:29.278614Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T05:47:33.779996Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.76.0",
+      "version": "0.76.2",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/vq104bnm3znx9853845y6ksxx97pr4n8-trivy-0.76.0"
+        "out": "/nix/store/23r32r4vwqvw9zqnn2771lysxv4gvgga-trivy-0.76.2"
       },
       "system": "aarch64-darwin",
       "group": "trivy",
@@ -1362,28 +1236,27 @@
     {
       "attr_path": "trivy",
       "broken": false,
-      "derivation": "/nix/store/j6xmhd9123h57vc6cx4s5k1rv5cbpqif-trivy-0.76.0.drv",
+      "derivation": "/nix/store/hkxvlwqfi3j2f8vbz89gj5mzh8mn3dws-trivy-0.76.2.drv",
       "description": "Simple and comprehensive vulnerability scanner for containers, suitable for CI",
       "install_id": "trivy",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "trivy-0.76.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "trivy-0.76.2",
       "pname": "trivy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T06:26:17.869296Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:14:10.867876Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.76.0",
+      "version": "0.76.2",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/4wig05l8qa1lrbr999y3gkcck1p63a7b-trivy-0.76.0"
+        "out": "/nix/store/fhj3nnanbdrf0k53yzk9fa88xbb7gyb2-trivy-0.76.2"
       },
       "system": "aarch64-linux",
       "group": "trivy",
@@ -1392,31 +1265,117 @@
     {
       "attr_path": "trivy",
       "broken": false,
-      "derivation": "/nix/store/pgj31nyz57dlrlax7pxf7dzwzw54sj14-trivy-0.76.0.drv",
+      "derivation": "/nix/store/7rxnjvsjbiim30k8p5bpxmq8mq0l0yd4-trivy-0.76.2.drv",
       "description": "Simple and comprehensive vulnerability scanner for containers, suitable for CI",
       "install_id": "trivy",
       "license": "Apache-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "name": "trivy-0.76.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "name": "trivy-0.76.2",
       "pname": "trivy",
-      "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
-      "rev_count": 1097682,
-      "rev_date": "2026-10-20T13:28:04Z",
-      "scrape_date": "2026-10-21T07:05:53.126868Z",
+      "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+      "rev_count": 1122823,
+      "rev_date": "2026-11-17T04:43:17Z",
+      "scrape_date": "2026-11-19T06:43:20.963819Z",
       "stabilities": [
-        "staging",
         "unstable"
       ],
       "unfree": false,
-      "version": "0.76.0",
+      "version": "0.76.2",
       "outputs_to_install": [
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/qrb591wmjrhlxpaf44ywq1wxc2l530xi-trivy-0.76.0"
+        "out": "/nix/store/0sw1rsgfc77laf7y87n6m6xc05bvxsb3-trivy-0.76.2"
       },
       "system": "x86_64-linux",
       "group": "trivy",
+      "priority": 5
+    },
+    {
+      "attr_path": "go_1_27",
+      "broken": false,
+      "derivation": "/nix/store/fjig3i50qxzcivd4np9dp24q835nck18-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T05:52:02.218415Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.27.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/qrmxnhas12vyy551rv07zcwi6w91jykx-go-1.27.4"
+      },
+      "system": "aarch64-darwin",
+      "group": "go",
+      "priority": 5
+    },
+    {
+      "attr_path": "go_1_27",
+      "broken": false,
+      "derivation": "/nix/store/7flnsf55lyi93w9dg16qfq6ydhi84f4m-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T06:21:12.233525Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.27.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/aaa80c8sj82cqbjr0k185w3d793fk97z-go-1.27.4"
+      },
+      "system": "aarch64-linux",
+      "group": "go",
+      "priority": 5
+    },
+    {
+      "attr_path": "go_1_27",
+      "broken": false,
+      "derivation": "/nix/store/rb6hcqm73yj8pcas875517gc3mbb8g2p-go-1.27.4.drv",
+      "description": "Go Programming language",
+      "install_id": "go",
+      "license": "BSD-3-Clause",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "name": "go-1.27.4",
+      "pname": "go_1_27",
+      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+      "rev_count": 1132319,
+      "rev_date": "2026-11-29T00:24:59Z",
+      "scrape_date": "2026-11-30T06:54:37.684600Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.27.4",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/94mdpmz6bvm0mib9db3b2shbf4dlzlzf-go-1.27.4"
+      },
+      "system": "x86_64-linux",
+      "group": "go",
       "priority": 5
     }
   ]

@@ -35,8 +35,7 @@ DASHBOARD_SPEC = re.compile(
 )
 DASHBOARD_VENDORED = "third_party/medallion-terminal-core/README.md"
 DASHBOARD_VENDORED_COMMIT = re.compile(r"\(commit `([0-9a-f]{40})`\)")
-OPENDAL_REPOSITORY = "https://github.com/apache/opendal.git"
-FULL_GIT_SHA = re.compile(r"[0-9a-f]{40}")
+CRATES_IO_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 LICENSE = "Apache-2.0"
 PROJECT_URLS = {
     "Homepage": "https://github.com/jim-technologies/temporaless",
@@ -507,27 +506,15 @@ def main() -> int:
             "Temporaless installs from Git only"
         )
     opendal_dependency = rust_manifest.get("dependencies", {}).get("opendal")
-    opendal_sha: str | None = None
     if not isinstance(opendal_dependency, dict):
         errors.append(
-            "core/rs/temporaless/Cargo.toml must pin opendal to an immutable Git commit"
+            "core/rs/temporaless/Cargo.toml must configure its opendal dependency"
         )
     else:
-        if opendal_dependency.get("git") != OPENDAL_REPOSITORY:
+        if not isinstance(opendal_dependency.get("version"), str):
             errors.append(
-                "core/rs/temporaless/Cargo.toml opendal git source is "
-                f"{opendal_dependency.get('git')!r}; expected {OPENDAL_REPOSITORY!r}"
+                "core/rs/temporaless/Cargo.toml must specify an opendal registry version"
             )
-        candidate_sha = opendal_dependency.get("rev")
-        if (
-            not isinstance(candidate_sha, str)
-            or FULL_GIT_SHA.fullmatch(candidate_sha) is None
-        ):
-            errors.append(
-                "core/rs/temporaless/Cargo.toml opendal rev must be one full Git SHA"
-            )
-        else:
-            opendal_sha = candidate_sha
         if opendal_dependency.get("default-features") is not False:
             errors.append(
                 "core/rs/temporaless/Cargo.toml opendal must disable default features"
@@ -546,11 +533,6 @@ def main() -> int:
         )
     else:
         actual_versions["Cargo.lock package temporaless"] = rust_entries[0]["version"]
-    expected_opendal_source = (
-        f"git+{OPENDAL_REPOSITORY}?rev={opendal_sha}#{opendal_sha}"
-        if opendal_sha is not None
-        else None
-    )
     for package_name in ("opendal", "opendal-core", "opendal-service-fs"):
         entries = [
             item for item in cargo_lock["package"] if item["name"] == package_name
@@ -559,10 +541,10 @@ def main() -> int:
             errors.append(
                 f"Cargo.lock must contain one {package_name} package, found {len(entries)}"
             )
-        elif entries[0].get("source") != expected_opendal_source:
+        elif entries[0].get("source") != CRATES_IO_SOURCE:
             errors.append(
                 f"Cargo.lock package {package_name} source is "
-                f"{entries[0].get('source')!r}; expected {expected_opendal_source!r}"
+                f"{entries[0].get('source')!r}; expected {CRATES_IO_SOURCE!r}"
             )
 
     for source, actual in actual_versions.items():

@@ -26,9 +26,9 @@ and every tool the gate or the audits need comes from the manifest:
 - `libffi`: required by the Apache OpenDAL Go binding.
 - `gcc-unwrapped` `lib` output: provides `libstdc++.so.6` for the native protobuf and Protovalidate Python extensions.
 - `nodejs` 24: the TypeScript SDK's package and test runtime.
-- `cargo`/`rustc`/`clippy`/`rustfmt` 1.99.0: the one pinned Rust toolchain.
+- `cargo`/`rustc`/`clippy`/`rustfmt` 1.99.1: the one pinned Rust toolchain.
 - `cargo-audit` and `gitleaks`: back the scheduled `make audit` verb.
-- `trivy` 0.74.0: scans the console image in the maintainer's `make image-check` (Docker comes from the host).
+- `trivy` 0.76.2: scans the console image in the maintainer's `make image-check` (Docker comes from the host).
 
 The environment intentionally does not include language-specific linters,
 generators, or `protoc`. Third-party Go, Python, Rust, and TypeScript
@@ -40,15 +40,14 @@ The manifest resolves for the three systems Invariant Protocol also supports
 (`aarch64-darwin`, `aarch64-linux`, and `x86_64-linux`); the catalog no longer
 publishes every current toolchain for `x86_64-darwin`, so Intel macOS
 developers use their language-native toolchains. The bootstrap group pins
-Python 3.14.8 with uv at a `>=0.13.1` floor
-(locked at 0.13.1). Go, Buf 1.73.0, Node 24.21.0, the Rust toolchain, and the
+Python 3.14.10 with uv 0.13.7. Go, Buf 1.75.0, Node 24.22.2, the Rust toolchain, and the
 audit tools live in their own package groups so their pins resolve alongside
 the bootstrap group.
-`go.mod` requires Go 1.27.3 and Flox installs exactly that release
+`go.mod` requires Go 1.27.4 and Flox installs exactly that release
 (`go_1_27`), so no toolchain is downloaded at run time;
 `scripts/check_versions.py` fails the gate when the two differ or when the
 manifest sets `GOTOOLCHAIN`.
-The production image uses the same upstream Python 3.14.8 and uv 0.13.1.
+The production image uses the same upstream Python 3.14.10 and uv 0.13.7.
 
 ## Go
 
@@ -98,7 +97,7 @@ workflow replay.
 
 ## Python Prefect Adapter
 
-`adapters/py/prefectcompat` is separately locked to Prefect 3.9.0. It wraps
+`adapters/py/prefectcompat` is separately locked to Prefect 3.9.4. It wraps
 async unary protobuf handlers as real Prefect flows/tasks and keeps Prefect's
 deployment, scheduling, retry, and UI state out of Temporaless core.
 
@@ -106,13 +105,14 @@ deployment, scheduling, retry, and UI state out of Temporaless core.
 
 `adapters/py/dagstercompat` is a separately locked, development-only virtual uv
 project, not an installable SDK package or same-process runtime adapter. Its dev
-environment contains Dagster 1.13.24, ConnectRPC 0.12.1, and protobuf 6,
+environment contains Dagster 1.13.27, ConnectRPC 0.13.0, and protobuf 6,
 deliberately has no Temporaless dependency, and executes the supported
 generated-application-RPC integration in CI. The test launches its service in
 the separately locked core Python environment with protobuf 7, Temporaless,
 OpenDAL, and the Connect workflow adapter. Buf descriptor comparisons ensure
-both generated sides still match the single application proto. Dagster's
-official `protobuf<7` bound makes that process isolation mandatory.
+both generated sides still match the single application proto. Dagster
+1.13.27 is the last release that requires `protobuf<7`, giving this fixture
+two processes with deliberately incompatible protobuf runtimes.
 
 ## CloudEvents adapters
 
@@ -126,7 +126,7 @@ Their tests and package/version checks run in the common validation gate.
 
 Rust dependencies live in `core/rs/temporaless/Cargo.toml`. The repository
 root has a small `Cargo.toml` workspace so Cargo can install the crate directly
-from git without a registry. The Flox manifest pins Rust 1.99.0 plus Clippy
+from git without a registry. The Flox manifest pins Rust 1.99.1 plus Clippy
 and rustfmt, so the same toolchain gates the Rust SDK locally and in CI.
 
 ## TypeScript
@@ -138,8 +138,7 @@ The npm package entry is at the repository root because npm git dependencies
 install from the repository package root; TypeScript source remains under
 `core/ts`. Generated protobuf and ConnectRPC code is produced by Buf into
 `core/ts/src/gen`. The invariantprotocol projection is an explicit subpath
-backed by a full-SHA Git pin of `@jim-technologies/invariant-protocol` 0.16.4
-rather than a mutable branch. The root TypeScript export stays a lightweight
+backed by a full-SHA Git pin of `@jim-technologies/invariant-protocol` 0.17.0. The root TypeScript export stays a lightweight
 generated-types + Connect-client surface. The facade uses Invariant's
 generated-service registration and unified Connect interceptor API.
 

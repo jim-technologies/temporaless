@@ -20,14 +20,16 @@ npm audit --audit-level=moderate
 (cd cmd/temporaless-console/ui && npm audit --audit-level=moderate)
 
 echo "==> govulncheck (Go dependency reachability)"
-go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
 echo "==> pip-audit (Python environments)"
 while read -r project _ <&3; do
   case "$project" in '' | '#'*) continue ;; esac
-  uv run --project "$project" \
+  # Audit the project's locked environment, outside uv's temporary tool overlay.
+  packages="$(uv run --project "$project" --locked python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+  uv run --no-project \
     --with "pip-audit==2.10.1" \
-    pip-audit --local --progress-spinner=off
+    pip-audit --path "$packages" --progress-spinner=off
 done 3<scripts/python-projects
 
 echo "==> cargo audit (Rust lockfile)"

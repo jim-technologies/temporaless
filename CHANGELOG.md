@@ -13,6 +13,22 @@ lockstep policy.
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh Go, Python, TypeScript, and Rust dependencies and build tools.
+  Python ConnectRPC 0.13 uses regenerated unary service bindings. Croniter
+  stays on v6 to preserve existing schedule semantics.
+- The console uses the dashboard package's record grid for column sizing
+  and full-value tooltips. Its vendored protobuf contracts are byte-for-byte
+  identical to the previous pin.
+- The experimental Rust SDK uses the registry release of OpenDAL 0.59.
+  Consumers constructing an `OpenDALStore` supply an OpenDAL 0.59 `Operator`.
+
+### Security
+
+- Update gRPC-Go to 1.85.0 and Rust `rustix` to 1.1.6. The console image
+  builds with the patched Go 1.27.4 toolchain.
+
 ## [0.12.4] - 2026-11-10
 
 ### Fixed

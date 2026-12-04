@@ -63,7 +63,7 @@ async def _compose(request: StringValue) -> StringValue:
 
 
 def _store_of(service: object) -> Store:
-    return service._store  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+    return service._store  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
 
 
 def _options_for_fetch_prices(_service: object, request: StringValue) -> Options:

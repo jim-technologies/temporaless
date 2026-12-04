@@ -46,7 +46,7 @@ class _WorkflowService(workflow_connect.WorkflowService):
 
     @wrap_workflow_method(
         WorkflowMethodWrapOptions(
-            store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+            store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             result_type=workflow_pb2.RunResponse,
             options_for=lambda _self, request: Options(
                 workflow_id=request.workflow_id,

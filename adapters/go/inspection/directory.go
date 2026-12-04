@@ -148,7 +148,7 @@ func (service *Service) directoryEntry(
 		entry.Pending = DerivePending(RunRecords{Workflow: record}, service.now(), overdueGrace(store))
 		return entry, nil
 	}
-	records, _, err := service.readRun(ctx, store, key, record)
+	records, cut, err := service.readRun(ctx, store, key, record)
 	if err != nil {
 		if errors.Is(err, storage.ErrCorruptRecord) {
 			service.logger.Warn("inspection: corrupt run records", "store", store.ID, "run", key, "error", err)
@@ -156,7 +156,9 @@ func (service *Service) directoryEntry(
 		}
 		return nil, err
 	}
-	entry.Pending = DerivePending(records, service.now(), overdueGrace(store))
+	if !cut.pending {
+		entry.Pending = DerivePending(records, service.now(), overdueGrace(store))
+	}
 	return entry, nil
 }
 

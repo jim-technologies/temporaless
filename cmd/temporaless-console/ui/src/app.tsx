@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createProductFetch, ensureOk, toSourceError, type ProductFetch, type SourceError } from 'medallion-terminal-core/app'
-import { Dashboard, type Template } from 'medallion-terminal-core/dashboard'
+import { createWidgetRegistry, Dashboard, DashboardContext, getWidget, useDashboard, type Template, type WidgetProps } from 'medallion-terminal-core/dashboard'
 import {
   Badge,
   Button,
@@ -118,6 +118,49 @@ function saveTimeMode(mode: TimeMode) {
 // parameters to the chosen zone before each dashboard mount.
 const ZONE_PARAM = '${ctx.tz}'
 
+type InspectionScope = 'store' | 'namespace'
+
+const scopedSelectionKeys = [
+  'workflow_id', 'run_id', 'selected_workflow', 'selected_run', 'selected_wake',
+  'directory_page_token', 'runs_page_token', 'wakes_page_token',
+]
+
+function createConsoleWidgets(changeScope: (key: InspectionScope, value: string) => void) {
+  const registry = createWidgetRegistry()
+  const Select = getWidget('select', registry)
+  let restoreFocusFor: InspectionScope | undefined
+
+  function ScopeSelect(props: WidgetProps) {
+    const dashboard = useDashboard()
+    const { ctx, setCtx } = dashboard
+    const selectRoot = useRef<HTMLDivElement>(null)
+    useLayoutEffect(() => {
+      if (!restoreFocusFor || props.options?.key !== restoreFocusFor) return
+      const replacement = selectRoot.current?.querySelector('select')
+      if (!replacement) return
+      restoreFocusFor = undefined
+      if (document.activeElement === document.body) replacement.focus()
+    })
+    const select = useCallback((key: string, value: string) => {
+      // An unset scope lets the built-in Select choose its initial option.
+      if ((key === 'store' || key === 'namespace') && ctx[key] && ctx[key] !== value) {
+        restoreFocusFor = selectRoot.current?.contains(document.activeElement) ? key : undefined
+        changeScope(key, value)
+      } else {
+        setCtx(key, value)
+      }
+    }, [ctx, setCtx])
+    if (props.options?.key !== 'store' && props.options?.key !== 'namespace') return <Select {...props} />
+    return (
+      <DashboardContext.Provider value={{ ...dashboard, setCtx: select }}>
+        <div ref={selectRoot} style={{ display: 'contents' }}><Select {...props} /></div>
+      </DashboardContext.Provider>
+    )
+  }
+
+  return registry.register('select', ScopeSelect)
+}
+
 function withZone(template: Template, zone: string): Template {
   const { tz: _templateDefault, ...values } = template.context?.values ?? {}
   return {
@@ -208,17 +251,6 @@ function SignInGate({ refused, onSignedIn, fetch }: { refused?: SourceError, onS
   )
 }
 
-// titleClippedCell gives a list cell that styles.css clipped to an ellipsis
-// its whole value as a tooltip. It runs when the pointer or keyboard focus
-// reaches a record-grid cell, so the title matches what the cell holds then,
-// and a cell that fits again loses it.
-export function titleClippedCell(event: { target: EventTarget | null }) {
-  const cell = event.target instanceof Element ? event.target.closest('td > button') : null
-  if (!(cell instanceof HTMLElement)) return
-  if (cell.scrollWidth > cell.clientWidth) cell.title = cell.textContent?.trim() ?? ''
-  else cell.removeAttribute('title')
-}
-
 // accessLabel names how this tab reaches the API; it never claims a sign-in
 // that has not happened.
 function accessLabel(auth: UIConfig['auth'], signedIn: boolean): string {
@@ -252,6 +284,16 @@ export function App({ config, fetch }: { config: UIConfig, fetch?: BaseFetch }) 
   })
   const zone = zoneFor(timeMode, localZone)
   const template = useMemo(() => withZone(config.template, zone), [config.template, zone])
+  const [scopeRevision, setScopeRevision] = useState(0)
+  const registry = useMemo(() => createConsoleWidgets((key, value) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set(`ctx.${key}`, value)
+    if (key === 'store') url.searchParams.delete('ctx.namespace')
+    for (const selection of scopedSelectionKeys) url.searchParams.delete(`ctx.${selection}`)
+    window.history.replaceState(window.history.state, '', url)
+    // A new inspection scope must also discard the prior scope's cached widget data.
+    setScopeRevision(revision => revision + 1)
+  }), [])
   const headers = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token])
   // One transport per token, so each 401 is matched to the token its request
   // carried and a late refusal of a replaced token never signs the new one out.
@@ -312,10 +354,11 @@ export function App({ config, fetch }: { config: UIConfig, fetch?: BaseFetch }) 
         </div>
       </header>
       {needsToken ? <SignInGate refused={session.refused} onSignedIn={signIn} fetch={fetch} /> : (
-        <main className="console-main" onPointerOver={titleClippedCell} onFocus={titleClippedCell}>
+        <main className="console-main">
           <Dashboard
-            key={zone}
+            key={`${zone}:${scopeRevision}`}
             template={template}
+            registry={registry}
             backendUrl=""
             backendHeaders={headers}
             fetch={transport}

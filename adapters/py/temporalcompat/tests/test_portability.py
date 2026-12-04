@@ -111,7 +111,7 @@ async def _temporal_run(symbol: StringValue) -> StringValue:
         ),
     ):
         result = await env.client.execute_workflow(
-            _TemporalWorkflow.run,  # ty: ignore[unresolved-attribute]
+            _TemporalWorkflow.run,  # ty: ignore[missing-attribute]
             symbol,
             id=f"portability-{uuid4()}",
             task_queue="temporaless-portability",

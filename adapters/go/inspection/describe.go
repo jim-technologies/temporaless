@@ -39,7 +39,7 @@ func (service *Service) DescribeRun(
 	if !found {
 		workflow = nil
 	}
-	records, truncated, err := service.readRun(ctx, store, key, workflow)
+	records, cut, err := service.readRun(ctx, store, key, workflow)
 	if err != nil {
 		return nil, service.storeError(err)
 	}
@@ -48,13 +48,16 @@ func (service *Service) DescribeRun(
 		return nil, status.Errorf(codes.NotFound, "run %s/%s/%s has no records", key.Namespace, key.WorkflowID, key.RunID)
 	}
 
+	observedAt := service.now()
 	response := &inspectionv1.DescribeRunResponse{
 		ClaimsInspected:   records.ClaimsInspected,
 		History:           DeriveHistory(records),
-		Pending:           DerivePending(records, service.now(), overdueGrace(store)),
-		ObservedAt:        timestamppb.New(service.now()),
-		Truncated:         truncated,
+		ObservedAt:        timestamppb.New(observedAt),
+		Truncated:         cut.pending || cut.events,
 		PayloadVisibility: inspectionv1.PayloadVisibility_PAYLOAD_VISIBILITY_VISIBLE,
+	}
+	if !cut.pending || workflow.GetStatus() != temporalessv1.WorkflowStatus_WORKFLOW_STATUS_IN_PROGRESS {
+		response.Pending = DerivePending(records, observedAt, overdueGrace(store))
 	}
 	if !grant.Payloads {
 		response.PayloadVisibility = inspectionv1.PayloadVisibility_PAYLOAD_VISIBILITY_REDACTED
@@ -128,22 +131,28 @@ func recordPayload(payload *anypb.Any, visible bool) (*anypb.Any, error) {
 	return wrapped, nil
 }
 
-// readRun reads one run's child records, at most Limits.MaxRunRecords per
-// kind, in parallel. Timers come from the point store so the due ledger's
-// write-ahead copies are honored exactly as the runtime sees them.
+// runRecordCut tracks which record bounds limit pending and history evidence.
+type runRecordCut struct {
+	pending bool
+	events  bool
+}
+
+// readRun reports at most Limits.MaxRunRecords for each child record kind.
+// Timers come from the point store so inspection honors the due ledger's
+// write-ahead copies.
 func (service *Service) readRun(
 	ctx context.Context,
 	store *Store,
 	key storage.WorkflowKey,
 	workflow *temporalessv1.WorkflowRecord,
-) (RunRecords, bool, error) {
+) (RunRecords, runRecordCut, error) {
 	limit := service.limits.MaxRunRecords
 	records := RunRecords{Workflow: workflow, ClaimsInspected: store.ListClaims}
-	truncated := false
+	var truncated runRecordCut
 
 	runDir, err := key.DirPath()
 	if err != nil {
-		return RunRecords{}, false, err
+		return RunRecords{}, runRecordCut{}, err
 	}
 	activities, cut, err := readRunScoped(ctx, service, store, runDir+"activity/", limit,
 		func() *temporalessv1.ActivityRecord { return &temporalessv1.ActivityRecord{} },
@@ -155,9 +164,9 @@ func (service *Service) readRun(
 			return sameRunPath(key, recordKey.Namespace, recordKey.WorkflowID, recordKey.RunID, recordKey.Path)
 		})
 	if err != nil {
-		return RunRecords{}, false, err
+		return RunRecords{}, runRecordCut{}, err
 	}
-	truncated = truncated || cut
+	truncated.pending = cut
 	records.Activities = activities
 	sort.Slice(records.Activities, func(left, right int) bool {
 		return records.Activities[left].GetKey().GetActivityId() < records.Activities[right].GetKey().GetActivityId()
@@ -173,9 +182,9 @@ func (service *Service) readRun(
 			return sameRunPath(key, recordKey.Namespace, recordKey.WorkflowID, recordKey.RunID, recordKey.Path)
 		})
 	if err != nil {
-		return RunRecords{}, false, err
+		return RunRecords{}, runRecordCut{}, err
 	}
-	truncated = truncated || cut
+	truncated.events = cut
 	records.Events = events
 	sort.Slice(records.Events, func(left, right int) bool {
 		return records.Events[left].GetKey().GetEventId() < records.Events[right].GetKey().GetEventId()
@@ -192,9 +201,9 @@ func (service *Service) readRun(
 				return sameRunPath(key, recordKey.Namespace, recordKey.WorkflowID, recordKey.RunID, recordKey.Path)
 			})
 		if err != nil {
-			return RunRecords{}, false, err
+			return RunRecords{}, runRecordCut{}, err
 		}
-		truncated = truncated || cut
+		truncated.pending = truncated.pending || cut
 		records.Claims = claims
 		sort.Slice(records.Claims, func(left, right int) bool {
 			return records.Claims[left].GetKey().GetClaimId() < records.Claims[right].GetKey().GetClaimId()
@@ -203,14 +212,14 @@ func (service *Service) readRun(
 
 	timers, err := store.Records.ListTimers(ctx, key, temporalessv1.TimerStatus_TIMER_STATUS_UNSPECIFIED)
 	if err != nil {
-		return RunRecords{}, false, err
+		return RunRecords{}, runRecordCut{}, err
 	}
 	sort.Slice(timers, func(left, right int) bool {
 		return timers[left].GetKey().GetTimerId() < timers[right].GetKey().GetTimerId()
 	})
 	if len(timers) > limit {
 		timers = timers[:limit]
-		truncated = true
+		truncated.pending = true
 	}
 	records.Timers = timers
 	return records, truncated, nil

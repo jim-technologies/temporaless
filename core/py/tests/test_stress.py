@@ -208,7 +208,7 @@ async def test_backfill_at_high_concurrency_isolates_failures(store: OpenDALStor
 
         @wrap_workflow_method(
             WorkflowMethodWrapOptions(
-                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+                store=lambda self: self._store,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
                 result_type=StringValue,
                 options_for=lambda _self, request: Options(
                     workflow_id="backfill",

@@ -270,15 +270,17 @@ describe('list cells', () => {
     } }))
     await render(<App config={{ ...loopback, template: list }} fetch={server.fetch} />)
 
-    const cell = (value: string) => [...container.querySelectorAll<HTMLElement>('td > button')].find(element => element.textContent === value)
+    const cell = (value: string) => [...container.querySelectorAll<HTMLElement>('[role=gridcell]')].find(element => element.textContent === value)
     const clipped = await until(() => cell(failure), 'the failure cell')
     const fits = cell('pull:polymarket')!
-    // jsdom lays nothing out, so each cell is given the widths Chromium
-    // measured for it at 1280 px: its content, and the box that shows it.
-    const lay = (element: HTMLElement, content: number, box: number) => Object.defineProperties(element, {
-      scrollWidth: { value: content, configurable: true },
-      clientWidth: { value: box, configurable: true },
-    })
+    // jsdom lays nothing out, so simulate a box that clips its content and one that fits it.
+    const lay = (element: HTMLElement, content: number, box: number) => {
+      element.style.overflowX = 'hidden'
+      Object.defineProperties(element, {
+        scrollWidth: { value: content, configurable: true },
+        clientWidth: { value: box, configurable: true },
+      })
+    }
     lay(clipped, 322, 285)
     lay(fits, 130, 130)
     await act(async () => {
@@ -287,9 +289,9 @@ describe('list cells', () => {
     expect(clipped.title).toBe(failure)
     expect(fits.hasAttribute('title')).toBe(false)
 
-    // Wider again (a resize), the cell loses the tooltip when focus reaches it.
+    // Wider again (a resize), the cell loses the tooltip the next time the pointer enters.
     lay(clipped, 322, 445)
-    await act(async () => clipped.focus())
+    await act(async () => clipped.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })))
     expect(clipped.hasAttribute('title')).toBe(false)
   })
 })
@@ -322,5 +324,100 @@ describe('bootstrap', () => {
     await act(async () => retry.click())
     await until(() => state('signed-out'), 'the sign-in gate')
     expect(server.calls.map(call => call.path)).toEqual(['/ui/config', '/ui/config'])
+  })
+})
+
+describe('inspection scope selection', () => {
+  const selected = {
+    store: 'engine',
+    namespace: 'default',
+    workflow_id: 'pull:weather',
+    run_id: 'run-1',
+    selected_workflow: 'pull:weather',
+    selected_run: 'run-1',
+    selected_wake: 'wake-1',
+    directory_page_token: 'directories-old',
+    runs_page_token: 'runs-old',
+    wakes_page_token: 'wakes-old',
+  }
+  const recordSelections = ['selected_workflow', 'selected_run', 'selected_wake']
+  const readParams = Object.keys(selected).filter(key => !recordSelections.includes(key))
+  const dependent = readParams.filter(key => key !== 'store' && key !== 'namespace')
+  const options = (choices: string[]) => answer(200, {
+    table: {
+      columns: [{ key: 'value', label: 'Value' }, { key: 'label', label: 'Label' }],
+      rows: choices.map(value => ({ value, label: value })),
+    },
+  })
+  const inspected: UIConfig = {
+    title: 'Executions',
+    auth: 'loopback',
+    template: {
+      title: 'Executions',
+      context: { values: { ...Object.fromEntries(readParams.map(key => [key, ''])), status: 'all' } },
+      widgets: [
+        { id: 'store', component: 'select', title: 'Store', source: { source_id: 'temporaless.stores' }, options: { key: 'store', label: 'Store' } },
+        {
+          id: 'namespace', component: 'select', title: 'Namespace',
+          source: { source_id: 'temporaless.namespaces', params: { store: '${ctx.store}' } },
+          options: { key: 'namespace', label: 'Namespace' },
+        },
+        {
+          id: 'probe', component: 'json', title: 'Run',
+          source: {
+            source_id: 'temporaless.run.summary',
+            params: Object.fromEntries(readParams.map(key => [key, `\${ctx.${key}}`])),
+          },
+        },
+      ],
+    },
+  }
+
+  it.each([
+    ['store', 'backup', 0],
+    ['namespace', 'review', 1],
+  ] as const)('clears a selected run and cursors on a new %s', async (key, value, index) => {
+    const linked = new URLSearchParams(Object.entries(selected).map(([key, value]) => [`ctx.${key}`, value]))
+    linked.set('ctx.status', 'failed')
+    linked.set('fixture', 'preserved')
+    window.history.replaceState(null, '', `/?${linked}`)
+    const fake = fakeConsole(call => {
+      switch (call.body?.source_id) {
+        case 'temporaless.stores': return options(['engine', 'backup'])
+        case 'temporaless.namespaces': return call.body.params?.store === 'backup'
+          ? options(['backup-default', 'default'])
+          : options(['default', 'review'])
+        case 'temporaless.run.summary': return answer(200, { json: call.body.params })
+        default: throw new Error('Unknown fixture scope request')
+      }
+    })
+    await render(<App config={inspected} fetch={fake.fetch} />)
+    await until(
+      () => fake.calls.find(call => call.body?.source_id === 'temporaless.run.summary' && call.body.params?.run_id === selected.run_id),
+      'linked run',
+    )
+    await until(() => panelText().includes(selected.run_id), 'linked run panel')
+    const selector = await until(() => container.querySelectorAll('select')[index], key)
+    await act(async () => {
+      selector.focus()
+      selector.value = value
+      selector.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const nextStore = key === 'store' ? value : selected.store
+    const nextNamespace = key === 'store' ? 'backup-default' : value
+    await until(() => panelText().includes(nextNamespace), 'new scope panel')
+    const requests = fake.calls.filter(call => call.body?.source_id === 'temporaless.run.summary' && call.body.params?.[key] === value)
+    expect(requests.length).toBeGreaterThan(0)
+    for (const request of requests) {
+      expect(request.body?.params?.namespace).not.toBe(selected.namespace)
+      for (const field of dependent) expect(request.body?.params?.[field]).toBe('')
+    }
+    expect(document.activeElement).toBe(container.querySelectorAll('select')[index])
+    const linkedAfter = new URLSearchParams(window.location.search)
+    expect(linkedAfter.get('ctx.store')).toBe(nextStore)
+    expect(linkedAfter.get('ctx.namespace')).toBe(nextNamespace)
+    expect(linkedAfter.get('ctx.status')).toBe('failed')
+    expect(linkedAfter.get('fixture')).toBe('preserved')
+    for (const field of [...dependent, ...recordSelections]) expect(linkedAfter.get(`ctx.${field}`) ?? '').toBe('')
   })
 })

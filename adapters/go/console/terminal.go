@@ -237,14 +237,9 @@ var workflowStatusFilters = map[string]temporalessv1.WorkflowStatus{
 	"completed": temporalessv1.WorkflowStatus_WORKFLOW_STATUS_COMPLETED,
 }
 
-// The Workflows, Runs, and Scheduled wakes lists are record grids that the
-// UI host keeps to one line per row (cmd/temporaless-console/ui/src/styles.css):
-// ids, times, and durations never wrap, and the last column takes the width
-// left over and ends in an ellipsis, with the whole value as its tooltip. So
-// each list's free text (what a run waits on, its failure, the ledger state)
-// is its last field, and a list carries only the columns that fit a 1280 px
-// page; the Run panel shows the rest, such as the run order time.
-
+// The Workflows, Runs, and Scheduled wakes grids put short identifiers
+// and times before free text. The Run panel shows additional details,
+// including the run order time.
 func (service *TerminalService) directory(ctx context.Context, params map[string]string, zone displayZone) (*terminalv1.DataResponse, error) {
 	if unselected(params, "store", "namespace") {
 		return emptyRecords(SourceDirectory, promptStore), nil
@@ -583,10 +578,20 @@ func runState(workflowStatus temporalessv1.WorkflowStatus, pending *inspectionv1
 	}
 }
 
+const incompletePendingHint = "pending state unavailable because run records exceeded the inspection limit"
+
+func pendingEvidenceIncomplete(description *inspectionv1.DescribeRunResponse) bool {
+	return description.GetTruncated() && description.GetPending() == nil &&
+		description.GetWorkflow().GetStatus() == temporalessv1.WorkflowStatus_WORKFLOW_STATUS_IN_PROGRESS
+}
+
 func runSummaryObject(params map[string]string, description *inspectionv1.DescribeRunResponse, zone displayZone) *terminalv1.ObjectPayload {
 	workflow := description.GetWorkflow()
 	observed := description.GetObservedAt().AsTime()
 	state, hint := runState(workflow.GetStatus(), description.GetPending(), workflow.GetFailure(), observed)
+	if pendingEvidenceIncomplete(description) {
+		hint = incompletePendingHint
+	}
 	label := map[string]string{}
 	for _, choice := range stateChoices {
 		label[choice.GetValue()] = choice.GetLabel()
@@ -684,6 +689,23 @@ func runSummaryObject(params map[string]string, description *inspectionv1.Descri
 	return object
 }
 
+func retryDetail(activity *temporalessv1.ActivityRecord) string {
+	attempts := activity.GetAttempts()
+	detail := fmt.Sprintf("attempt %d", len(attempts))
+	if limit := activity.GetRetryPolicy().GetMaximumAttempts(); limit > 0 {
+		detail += fmt.Sprintf(" of %d", limit)
+	}
+	if len(attempts) > 0 {
+		if failure := failureText(attempts[len(attempts)-1].GetFailure()); failure != "" {
+			detail += " · last " + failure
+		}
+	}
+	if activity.GetRetryTimerId() != "" {
+		detail += " · timer " + activity.GetRetryTimerId()
+	}
+	return detail
+}
+
 func pendingTable(description *inspectionv1.DescribeRunResponse, zone displayZone) *terminalv1.TablePayload {
 	observed := description.GetObservedAt().AsTime()
 	table := &terminalv1.TablePayload{Columns: []*terminalv1.TableColumn{
@@ -698,22 +720,9 @@ func pendingTable(description *inspectionv1.DescribeRunResponse, zone displayZon
 		if activity.GetStatus() != temporalessv1.ActivityStatus_ACTIVITY_STATUS_RETRYING {
 			continue
 		}
-		attempts := activity.GetAttempts()
-		detail := fmt.Sprintf("attempt %d", len(attempts))
-		if limit := activity.GetRetryPolicy().GetMaximumAttempts(); limit > 0 {
-			detail += fmt.Sprintf(" of %d", limit)
-		}
-		if len(attempts) > 0 {
-			if failure := failureText(attempts[len(attempts)-1].GetFailure()); failure != "" {
-				detail += " · last " + failure
-			}
-		}
-		if activity.GetRetryTimerId() != "" {
-			detail += " · timer " + activity.GetRetryTimerId()
-		}
 		table.Rows = append(table.Rows, row(map[string]any{
 			"kind": "activity", "id": activity.GetKey().GetActivityId(), "state": "retrying",
-			"at": zone.cell(activity.GetNextAttemptAt()), "relative": relativeOrEmpty(activity.GetNextAttemptAt(), observed), "detail": detail,
+			"at": zone.cell(activity.GetNextAttemptAt()), "relative": relativeOrEmpty(activity.GetNextAttemptAt(), observed), "detail": retryDetail(activity),
 		}))
 	}
 	for _, timer := range description.GetTimers() {
@@ -745,7 +754,11 @@ func pendingTable(description *inspectionv1.DescribeRunResponse, zone displayZon
 		case temporalessv1.WorkflowStatus_WORKFLOW_STATUS_FAILED:
 			reason = "the run failed"
 		}
-		table.Rows = append(table.Rows, row(map[string]any{"kind": "—", "id": "", "state": "", "relative": "", "at": "", "detail": "Nothing pending: " + reason}))
+		detail := "Nothing pending: " + reason
+		if pendingEvidenceIncomplete(description) {
+			detail = incompletePendingHint
+		}
+		table.Rows = append(table.Rows, row(map[string]any{"kind": "—", "id": "", "state": "", "relative": "", "at": "", "detail": detail}))
 	}
 	return table
 }
@@ -827,16 +840,29 @@ func compactTable(description *inspectionv1.DescribeRunResponse, zone displayZon
 	}}
 	for _, activity := range description.GetActivities() {
 		attempts := activity.GetAttempts()
-		var first, last *timestamppb.Timestamp
+		var first *timestamppb.Timestamp
+		last := activity.GetCompletedAt()
 		if len(attempts) > 0 {
 			first = attempts[0].GetStartedAt()
-			last = attempts[len(attempts)-1].GetCompletedAt()
+			last = firstSet(last, attempts[len(attempts)-1].GetCompletedAt())
+		}
+		detail := failureText(activity.GetFailure())
+		var duration string
+		switch activity.GetStatus() {
+		case temporalessv1.ActivityStatus_ACTIVITY_STATUS_RETRYING:
+			duration = runDuration(first, nil, observed)
+			detail = retryDetail(activity)
+			if next := activity.GetNextAttemptAt(); next != nil {
+				detail += " · next retry " + zone.instant(next)
+			}
+		case temporalessv1.ActivityStatus_ACTIVITY_STATUS_COMPLETED, temporalessv1.ActivityStatus_ACTIVITY_STATUS_FAILED:
+			duration = span(first, last)
 		}
 		table.Rows = append(table.Rows, row(map[string]any{
 			"kind": "activity", "id": activity.GetKey().GetActivityId(),
 			"status":   strings.ToLower(strings.TrimPrefix(activity.GetStatus().String(), "ACTIVITY_STATUS_")),
 			"attempts": len(attempts), "first": zone.cell(first), "last": zone.cell(last),
-			"duration": runDuration(first, last, observed), "detail": failureText(activity.GetFailure()),
+			"duration": duration, "detail": detail,
 		}))
 	}
 	for _, timer := range description.GetTimers() {
