@@ -68,8 +68,10 @@ listener.
 
 The server reads a summary immediately, then checks the record store every
 three seconds while the run is in progress. An observation ends once it
-sees a terminal state or reaches 15 seconds. Start another observation to
-continue following the same run. The console accepts up to eight concurrent
+sees a terminal state or reaches its 15-second observation window. A storage
+call in progress may finish later. The console discards results after the
+window closes. Start another observation to follow the same run. The console
+accepts up to eight concurrent
 observations per instance.
 
 When the Invariant Protocol dependency supports MCP Streamable HTTP, the

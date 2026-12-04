@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jim-technologies/temporaless/adapters/go/console/internal/terminalv1"
@@ -48,12 +47,13 @@ func (service *TerminalService) Stream(request *terminalv1.DataRequest, stream t
 	defer ticker.Stop()
 	descriptionRequest := describeRequest(params)
 	sent := false
-	for {
+	for ctx.Err() == nil {
 		description, err := service.inspection.DescribeRun(ctx, descriptionRequest)
+		// Some storage backends can finish a read after cancellation.
+		if ctx.Err() != nil {
+			break
+		}
 		if err != nil {
-			if sent && errors.Is(ctx.Err(), context.DeadlineExceeded) && parent.Err() == nil {
-				return nil
-			}
 			return err
 		}
 		if err := stream.Send(runSummary(params, description, zone)); err != nil {
@@ -65,10 +65,13 @@ func (service *TerminalService) Stream(request *terminalv1.DataRequest, stream t
 		}
 		select {
 		case <-ctx.Done():
-			return status.FromContextError(parent.Err()).Err()
 		case <-ticker.C:
 		}
 	}
+	if sent && parent.Err() == nil {
+		return nil
+	}
+	return status.FromContextError(ctx.Err()).Err()
 }
 
 func describeRequest(params map[string]string) *inspectionv1.DescribeRunRequest {
