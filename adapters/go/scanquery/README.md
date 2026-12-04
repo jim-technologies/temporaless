@@ -1,14 +1,13 @@
-# OpenDAL Scan Query Adapter
+# OpenDAL scan queries
 
-`scanquery` is an explicit offline/development implementation of
-`storage.QueryStore`. It walks an OpenDAL bucket, decodes protobuf payloads,
-and validates that every embedded key reconstructs the object location before
-returning or deleting anything.
+`New(operator, point, claims)` builds a `storage.QueryStore` for tests, small
+buckets, and offline index rebuilds. Use the
+[Temporaless OpenDAL binding](../../../third_party/opendal-go/README.md)
+when constructing the operator.
 
-Use it for small local instances, one-shot exports, tests, and index rebuilds.
-It does not provide ordering or pagination and should not serve production
-operator traffic. Production cross-run search and retention should use a
-rebuildable deployment-selected index behind `RecordQueryService`.
+The adapter scans the bucket and verifies protobuf record keys against their
+object paths. It provides collection scans without ordered pagination.
+Production search and retention use an explicit, rebuildable index behind
+`RecordQueryService`.
 
-The core `storage.OpenDALStore` remains point-operation and run-listing only;
-installing this adapter is an explicit choice to pay for full bucket scans.
+[Query contract](../../../docs/storage-rpc.md#query-surface)

@@ -72,8 +72,11 @@ the wrapper shape with well-known protobuf messages; replace those messages
 with application-generated types and mount the generated service class or
 handler in a deployment.
 
-Every ID remains application-owned. `workflow_id` and `run_id` should normally
-be fields in the application request or values from application routing.
+The application owns `workflow_id` and `run_id`. Take them from the request
+or application routing. A run's protobuf type identity contains both full
+message names, for example
+`workflow:prices.v1.FetchPricesRequest->prices.v1.FetchPricesResponse`.
+The RPC procedure name comes from the application service descriptor.
 Supplying `claim_owner_id` opts the run into live single-flight execution when
 the configured claim store supports atomic create-if-absent. Without it,
 terminal calls still replay, while overlapping first calls are at-least-once.
@@ -113,7 +116,7 @@ protobuf convention and does not call runtime-specific APIs.
 |---|---|
 | Async unary protobuf activity/business handler | Body can remain unchanged; wrap it at the target boundary. |
 | Generated ConnectRPC service method | Signature and transport stay unchanged; add the Temporaless method wrapper. |
-| Temporal or Prefect workflow orchestration | Requires a small mechanical rewrite for activity dispatch, sleep, events, and explicit IDs. |
+| Temporal or Prefect workflow orchestration | Adapt activity dispatch, waits, retries, and IDs to the target runtime. |
 | Temporal signals, queries, children, converters, or arbitrary arguments | No drop-in mapping; keep native Temporal or redesign the contract explicitly. |
 | Dagster assets/jobs | Use a separate Dagster process that invokes the canonical ConnectRPC method; asset and lineage semantics remain Dagster-owned. |
 

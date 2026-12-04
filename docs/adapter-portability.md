@@ -1,13 +1,8 @@
 # Adapter Portability
 
-How portable is your code between Temporaless and Temporal / Dagster / Prefect
-/ Airflow? An async unary protobuf activity or business body is portable when
-it does not call framework-specific APIs. Workflow orchestration needs a small,
-mechanical shim per runtime because each framework has its own activity,
-sleep, event, and identity semantics. General import-only migration is not
-possible.
-
-The framework adapter contract is documented in `docs/adapter-contract.md`. This page is the practical "I want to move my code" guide.
+Reuse the async unary protobuf activity body across runtimes. Adapt calls to
+activities, timers, events, and run identity to the target runtime. See the
+[adapter contract](adapter-contract.md) for required compatibility evidence.
 
 ## What's portable: activity bodies
 
@@ -25,18 +20,16 @@ async def fetch_price(symbol: StringValue) -> StringValue:
 
 This body can be reused as:
 
-- A Temporaless activity (`Workflow.execute_activity` with `_fetch_price` as the body).
+- A Temporaless activity (`Workflow.execute_activity` with `fetch_price` as the body).
 - A Temporal SDK activity (`@temporalio.activity.defn` decoration via `temporaless_temporalcompat.wrap_activity`).
 - A Prefect `@task` through `temporaless_prefectcompat.wrap_activity`.
-- Code behind a Dagster or Airflow boundary, provided that process owns
-  compatible generated application protobuf types. Dagster currently cannot
-  import Temporaless in the same Python environment.
-
-If your activity bodies don't import framework-specific helpers (no `temporalio.workflow.now()`, no Dagster context, no Prefect logger), you've got runtime-portable activity code by construction.
+- Code behind a Dagster or Airflow boundary that uses generated application
+  protobuf types.
 
 ## What needs a shim: workflow bodies
 
-The way a workflow body **invokes** an activity is framework-specific. Here's the same workflow expressed in each system, side-by-side. The activity body (`fetch_price` above) is the same function in all four.
+Each runtime invokes the same `fetch_price` activity through its own
+workflow or job boundary.
 
 ### Temporaless
 
@@ -123,11 +116,10 @@ async def fetch_price_op(context) -> str:
     return response.price
 ```
 
-Dagster 1.13.27 requires `protobuf<7`; Temporaless requires protobuf 7.36.2
-or newer. Generate the Dagster client and Temporaless server independently
-from the same application `.proto`, run them in separate environments, and
-exchange only protobuf wire bytes. Dagster remains responsible for asset/job
-state and lineage; Temporaless remains responsible for workflow replay.
+Use the same application `.proto` for both processes. The
+[tested Dagster boundary](orchestrator-adapters.md#dagster) exchanges the
+request and response through ConnectRPC. Dagster owns job state and lineage.
+Temporaless owns workflow replay.
 
 ### Prefect (via `adapters/py/prefectcompat`)
 
@@ -191,55 +183,26 @@ The Airflow DAG declaration replaces the workflow body; activity bodies are reus
 
 Things that work in Temporaless but not in others (or vice versa):
 
-| Feature | Temporaless | Temporal | Dagster | Prefect | Airflow |
-|---|---|---|---|---|---|
-| Storage-first records on S3 | ✓ | server's history | server's DB | server's DB | server's DB |
-| `current_workflow()` contextvar accessor | ✓ | use Temporal's `workflow.now()`/`info()` | Dagster context | Prefect context | jinja templating |
-| Multi-signal `select` | ✗ | ✓ | n/a | n/a | n/a |
-| Asset graph / lineage | ✗ | ✗ | ✓ | partial | n/a |
-| `adapters/py/connectworkflow` decorator | ✓ | per-Temporal patterns | `@op` | `@task` | `Operator` |
-| Historical application-build pinning | ✗ — current handler resumes | history compatibility versioning | code location versions | deployments | DAG versioning |
+## Migration
 
-## Practical migration recipe
-
-Going from another framework to Temporaless:
-
-1. **Keep your activity bodies as-is.** They're vanilla async functions; no rewrite needed.
-2. **Rewrite the workflow / DAG glue.** That's the mechanical part: replace `@op`/`@task`/operator definitions with `Workflow.execute_activity` calls inside an `async def workflow_body(workflow, request)`.
-3. **Pick caller-provided IDs.** Where the other framework auto-generates run IDs, decide your `(workflow_id, run_id)` scheme — usually `<entity>:<id>` and `<date>` or `<event_uuid>`.
-4. **Replace retry config.** Their retry decorators map to `RetryPolicy` on `ActivityOptions`. Same fields: max attempts, initial interval, backoff coefficient.
-5. **Replace the trigger surface.** Their server endpoint uses `temporaless_connectworkflow.wrap_workflow_method` on a ConnectRPC service, mounted on uvicorn. Existing gRPC interceptors carry over.
-
-Going from Temporaless to another framework:
-
-- Activity bodies port unchanged.
-- Workflow body becomes the other framework's flow/DAG/job glue.
-- If you used `wait_event`, replace with the other framework's signal/sensor primitive.
-- If you used `claims`, replace with the other framework's lock or remove if their state model handles it.
+1. Keep activity handlers that accept and return protobuf messages and use
+   ordinary language APIs.
+2. Rewrite orchestration around the target runtime's activity dispatch,
+   wait, retry, and failure semantics.
+3. Choose stable workflow, run, and activity IDs. Document which retries
+   keep their IDs and which requests should execute again.
+4. Mount the application service with its generated request and response
+   types. Verify compatibility against the real orchestrator.
 
 ## What's tested
 
-- `adapters/py/temporalcompat/tests` exercises the outbound
-  Temporaless-to-Temporal direction with the real SDK test environment,
-  including registration, activity execution, retries, sleep, timeouts, and
-  validation.
-- `adapters/go/temporalcompat` registers values returned by both wrapper
-  functions in Temporal's SDK test environment and proves execution through
-  the wrapped activity.
-- `adapters/py/prefectcompat/tests` exercises direct flows/tasks, retries,
-  Temporaless replay composition, and protobuf deployment-parameter
-  serialization.
-- `adapters/py/dagstercompat/tests` executes a real Dagster 1.13.27 job in a
-  protobuf-6 environment with no Temporaless import. Its generated test-only
-  application client crosses a real ConnectRPC HTTP boundary twice into a
-  separate protobuf-7 process using Temporaless `OpenDALStore` and
-  `wrap_workflow_method`. The duplicate replays the first response and a
-  side-effect witness proves the workflow body ran once. Buf also verifies
-  both generated contracts against their one application proto.
-- `adapters/py/connectworkflow/tests` sends a binary protobuf request through
-  generated ConnectRPC ASGI service methods and exercises the adapter's wider
-  error-mapping and replay behavior.
+| Boundary | Test coverage |
+| --- | --- |
+| [Python Temporal](../adapters/py/temporalcompat/tests) | Registration, activity execution, retries, sleep, timeouts, and validation in the real SDK test environment. |
+| [Go Temporal](../adapters/go/temporalcompat) | Workflow and activity wrapper registration and execution in the SDK test environment. |
+| [Prefect](../adapters/py/prefectcompat/tests) | Direct flow and task execution, retries, Temporaless replay composition, and protobuf deployment parameters. |
+| [Dagster](../adapters/py/dagstercompat/tests) | An isolated Dagster 1.13.31 job invokes a generated application ConnectRPC client twice. The Temporaless service replays the first response and executes the workflow body once. |
+| [Python Connect workflow](../adapters/py/connectworkflow/tests) | Real generated ASGI methods carry protobuf requests, replay, and map errors. |
 
-There is no same-process Dagster test or adapter because the official
-dependency ranges are unsatisfiable. Do not install with `--no-deps` or
-suppress that conflict; the tested integration is the process boundary above.
+See the [orchestrator adapters](orchestrator-adapters.md) for integration
+limits and the Dagster dependency pins.

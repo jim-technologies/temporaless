@@ -1,55 +1,33 @@
-# Temporaless Connect workflow adapter
+# Python ConnectRPC workflow handler
 
-`temporaless-connectworkflow` adapts an async unary ConnectRPC service method
-to Temporaless replay semantics. It is transport-specific by design; the core
-workflow runtime does not import ConnectRPC.
+Apply `wrap_workflow_method` to a generated async unary service method.
+Supply its store, generated response class, and a function that derives stable
+workflow options from the caller's request. Application code owns routing,
+authorization, and identity.
 
 ```python
 from temporaless import Options
 from temporaless_connectworkflow import WorkflowMethodWrapOptions, wrap_workflow_method
 
-
 class PriceService:
-    @wrap_workflow_method(
-        WorkflowMethodWrapOptions(
-            store=lambda service: service.store,
-            result_type=FetchResponse,
-            options_for=lambda _service, request: Options(
-                workflow_id=f"prices:{request.symbol}",
-                run_id=request.run_id,
-            ),
-        )
-    )
-    async def fetch(self, request: FetchRequest, ctx: object = None) -> FetchResponse:
-        ...
+    @wrap_workflow_method(WorkflowMethodWrapOptions(
+        store=lambda service: service.store,
+        result_type=FetchResponse,
+        options_for=lambda _service, request: Options(
+            workflow_id=f"prices:{request.symbol}",
+            run_id=request.run_id,
+        ),
+    ))
+    async def fetch(self, request: FetchRequest, ctx) -> FetchResponse:
+        return await fetch_price(request)
 ```
 
-The adapter automatically translates Temporaless pending, contention,
-conflict, and terminal activity errors into the documented ConnectRPC codes.
-Unknown application exceptions propagate unchanged.
+The wrapper maps typed framework errors to ConnectRPC codes and preserves
+unrecognized errors. For remote backfills, explicitly pass
+`pending_error=is_pending_error` to `backfill`. The helper treats
+`UNAVAILABLE`, `ALREADY_EXISTS`, and `RESOURCE_EXHAUSTED` as retryable,
+so a remote `UNAVAILABLE` can also represent an infrastructure outage.
 
-| Temporaless error | ConnectRPC code |
-|---|---|
-| timer, event, or workflow-dependency pending; infrastructure outage | `UNAVAILABLE` |
-| claim busy | `ALREADY_EXISTS` |
-| concurrency cap busy | `RESOURCE_EXHAUSTED` |
-| claim capability or stored-record conflict | `FAILED_PRECONDITION` |
-| claim release, activity failure, or failed workflow dependency | `INTERNAL` |
-
-Only async unary methods with protobuf result classes are accepted. The
-application continues to provide every workflow/run ID through core
-`WorkflowOptions`; the adapter never generates identity or serializes a custom
-payload.
-
-For backfills that invoke a remote ConnectRPC service, opt into transport
-status classification explicitly:
-
-```python
-from temporaless.backfill import backfill
-from temporaless_connectworkflow import is_pending_error
-
-report = await backfill(invoke, run_ids, pending_error=is_pending_error)
-```
-
-This keeps generic backfills transport-neutral while preserving the remote
-`UNAVAILABLE` / `ALREADY_EXISTS` / `RESOURCE_EXHAUSTED` behavior.
+[Git install](../../../docs/sdks.md#install-python-adapters-from-git) ·
+[Runnable service](../../../examples/py/quant_service.py) ·
+[Deployment](../../../docs/deployment.md)

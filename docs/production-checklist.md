@@ -1,8 +1,7 @@
 # Production Checklist
 
-A pre-launch checklist for running Temporaless in production. Pair this with [`docs/deployment.md`](deployment.md) (architecture choices) and [`docs/hard-cases.md`](hard-cases.md) (known sharp edges).
-
-The shape of the framework is *very thin*: there is no engine to operate, no control plane to keep alive. What you actually run is your own ConnectRPC service plus an object-storage bucket. This checklist is mostly about your service, with a few storage-specific items.
+Use this checklist with the [deployment guide](deployment.md) and
+[recovery runbook](runbook.md).
 
 ## Storage backend
 
@@ -15,7 +14,9 @@ The shape of the framework is *very thin*: there is no engine to operate, no con
   `write_with_if_not_exists`; direct Go OpenDAL reports no atomic create, so Go
   delivery needs an atomic-capable remote ConnectStore or a native
   conditional-write adapter.
-- [ ] **Bucket isolated per environment.** `temporaless-prod-{namespace}`. Disaster-recovery bucket replication if your RPO < your bucket-region RPO.
+- [ ] **Isolated storage and tested recovery.** Use a separate bucket or
+  restricted prefix per environment. Measure recovery time and the age of the
+  last usable restore point against your recovery objectives.
 - [ ] **Versioning enabled.** Lets you recover from accidental record deletes (a janitor mis-configuration, a bad inspector script).
 - [ ] **Lifecycle rules preserve live wakes.** Never expire active run records
   or `temporaless/v2/{namespace}/_due/` entries before the maximum timer
@@ -24,7 +25,8 @@ The shape of the framework is *very thin*: there is no engine to operate, no con
   query index plus `janitor.sweep` for exact "COMPLETED older than max_age"
   deletion.
 - [ ] **Encryption at rest.** SSE-KMS (AWS), CMEK (GCS), customer-managed keys (Azure) per your compliance posture.
-- [ ] **Bucket-level audit logging.** S3 Access Logs / Cloud Audit Logs / Azure diagnostic logs. Records are protobuf binaries, so this lets you reconstruct who-touched-what without trusting the application.
+- [ ] **Bucket access logs.** Enable data access logging for operator and
+  service identities. Verify which operations are captured and retained.
 
 ## ConnectStore service
 
@@ -65,7 +67,7 @@ The shape of the framework is *very thin*: there is no engine to operate, no con
   and a principal-aware limit after authentication. The framework does not
   choose an algorithm because the right fairness model (token bucket / GCRA /
   fixed window) is deployment-specific.
-- [ ] **Timeouts.** Set client-side via `ConnectStore.from_address(..., timeout_ms=…)`; keep application-server and ingress read/write/idle/graceful-shutdown timeouts finite. Storage RPCs should comfortably complete in <1s on cloud backends; tune to your p99.
+- [ ] **Timeouts.** Set client-side via `ConnectStore.from_address(..., timeout_ms=…)`; keep application-server and ingress read/write/idle/graceful-shutdown timeouts finite. Set deadlines using measured RPC latency and the caller's budget.
 - [ ] **`/healthz` (liveness)** returns 200 unconditionally once the process is alive. Your supervisor (Lambda runtime, Cloud Run, systemd, K8s, ...) restarts the process if this fails. No auth — probes are unauthenticated.
 - [ ] **`/readyz` (readiness)** returns 200 only after the ConnectStore server
   and storage adapter are initialized and while the server is accepting
@@ -224,7 +226,9 @@ The detailed deployment contract and method support matrix are in
 
 - [ ] **Metrics from interceptors, not from a parallel framework surface.** Wrap your interceptor list with the metrics middleware your service mesh provides (OpenTelemetry-Connect, Datadog interceptor, etc.). The framework deliberately does not ship `Observer` / `Tracer` Protocols — the gRPC interceptor is the universal seam.
 - [ ] **Trace context propagated from interceptors into activity bodies** if you want activity-level spans. Inside the activity body, use your tracer SDK directly (`with tracer.start_as_current_span(...)`).
-- [ ] **Bucket access metrics watched.** Storage cost = `(records/day) × (avg record size)` per record kind. Use storage-class transitions to manage long-tail cost.
+- [ ] **Bucket capacity and requests measured.** Track retained bytes,
+  versions, and request counts by record kind. Price storage, requests, and
+  transfer for the chosen backend and lifecycle rules.
 - [ ] **Visual dashboards distinguish evidence from inference.** Overlay the
   approved plan on activity/timer/event/claim records, retain unplanned
   records, and do not label an absent event or stale claim as a definitely
@@ -232,7 +236,10 @@ The detailed deployment contract and method support matrix are in
 
 ## Failure modes and recovery
 
-- [ ] **Workflows in `IN_PROGRESS` past their expected duration are alerted on.** A workflow stuck `IN_PROGRESS` for hours past its timer's `wake_at` indicates a stuck timer scanner. An event/dependency wait without `PollOptions` has no `wake_at`; alert against an application deadline and verify its delivery/completion path dispatched the run. Use the query index plus `inspector.list_in_flight_workflows(query_store)` to enumerate.
+- [ ] **Alert on overdue runs.** Compare scheduled timers with `fire_at`
+  and check scanner, dispatcher, and worker health. For manual event or
+  dependency waits, use the application deadline and verify re-invocation.
+  Enumerate in-flight records through the query index.
 - [ ] **Failed workflow index reviewed regularly.** Failed runs are a queue of
   incidents. Before a partial retry, quiesce the run, reset only failed child
   activity/paired retry-timer records, and delete the parent workflow record
@@ -250,10 +257,10 @@ Core ships no UI. If you run [`cmd/temporaless-console`](console.md):
   listener; `staticToken` only on a private network; `jwt` with `openfga` for
   anything shared. Each store names its tenant in `workspace`, and payload
   values follow `payloadRelation` (`can_write` limits them to editors).
-- [ ] **Every secret is a mounted file**: the static token or JWKS, the
-  OpenFGA token, both S3 credentials, and the page-token MAC key (at least 32
-  bytes). The configuration rejects unknown fields and inline credentials
-  have no field.
+- [ ] **Mount credentials read-only.** Use files for static tokens, S3
+  credentials, optional OpenFGA bearer tokens, and the page-token MAC key.
+  Bearer modes require a MAC key of at least 32 bytes. JWT mode can load its
+  public keys from a JWKS file or URL.
 - [ ] **`/tmp` is writable and exec-capable** (a small in-memory `emptyDir`
   or `tmpfs` with a read-only root filesystem; Docker's `--tmpfs` needs
   `exec`): OpenDAL unpacks its native libraries there at start, maps them,
@@ -296,21 +303,6 @@ If your platform takes a Python module directly (Lambda zip, Modal, Fly), skip t
 
 ## Deployment platforms
 
-The framework is platform-agnostic. The pieces you actually deploy:
-
-- **Workflow service** (your gRPC handlers + the Python/Go `connectworkflow` adapter) — any HTTP server runtime: Lambda + API Gateway, Cloud Run, Modal, Fly Machines, plain VMs, K8s if you must.
-- **Cron scheduler tick** — EventBridge schedule, Cloud Scheduler, GitHub
-  Actions schedule, K8s CronJob, plain cron(8). Seed the in-memory last-fire
-  cache before each ephemeral process ticks.
-- **Timer scanner tick** — same as above; ~1-minute cadence.
-- **Janitor (optional)** — daily / weekly cron.
-- **Storage** — S3, GCS, Azure Blob.
-
-There is no engine to run, no control plane to operate. Pick whichever platform your team already operates.
-
-## What you do not need
-
-- **A workflow database.** Records ARE the state. No Postgres / Cassandra / Redis is required for execution; a query index is optional search infrastructure.
-- **A scheduler binary.** The cron scheduler is a Python class you tick from any reliable cron source.
-- **A control plane.** No service registry, no leader election, no quorum.
-- **Sticky routing.** Terminal RPCs against the same `(workflow_id, run_id)` produce the stored result via replay. Round-robin live execution requires `claim_owner_id` plus an atomic claim store for single-flight; otherwise overlapping calls are at-least-once.
+Use your platform's function, service, or job scheduler for the application
+and operator roles. Seed one-shot cron invocations from durable progress or
+stable configuration. See the [deployment shape](deployment.md#8-deployment-shape).

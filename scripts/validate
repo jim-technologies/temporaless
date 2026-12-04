@@ -33,8 +33,7 @@ if [ -n "$baseline_tag" ]; then
 else
   echo "Skipping the Buf compatibility check; no prior plain SemVer tag is reachable." >&2
 fi
-# The Python Connect generator is intentionally installed from the locked core
-# development environment because the BSR-hosted plugin lags the 0.11 runtime.
+# The locked core environment supplies the Python Connect generator and runtime.
 uv sync --project core/py --locked
 scripts/check-python-wheel
 # Remote BSR plugins need authentication to avoid the strict anonymous rate

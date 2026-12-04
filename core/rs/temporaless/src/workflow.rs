@@ -596,8 +596,8 @@ fn message_pair_type<Req: Name, Resp: Name>(kind: &str) -> String {
     // `prost::Name::full_name()` returns the proto descriptor full name
     // (`google.protobuf.StringValue`, `temporaless.v1.WorkflowRecord`, etc.) —
     // the same string Go's `proto.Message.ProtoReflect().Descriptor().FullName()`
-    // and Python's `message.DESCRIPTOR.full_name` produce. Records written
-    // from any SDK are therefore replayable from any other.
+    // and Python's `message.DESCRIPTOR.full_name` produce. The type identity
+    // is shared across the Go, Python, and Rust runtimes.
     format!("{kind}:{}->{}", Req::full_name(), Resp::full_name())
 }
 

@@ -14,8 +14,6 @@ When workflow code calls sleep:
 5. After a later wake-bearing timer or terminal workflow record is durable,
    Temporaless marks the consumed timer `FIRED`.
 
-This means `sleep(10 years)` is valid as a durable record, but no process blocks for ten years.
-
 ## Core vs Scheduler
 
 The core owns:
@@ -93,8 +91,9 @@ policy remain deployment concerns.
 
 Routing is application-owned. `DueTimer` includes the exact `TimerKey`,
 `TimerRecord`, and parent `WorkflowRecord` (including its original protobuf
-input), but `WorkflowRecord.workflow_type` is request/response type identity,
-not an RPC procedure name. Do not infer a handler from it. Keep a procedure
+input). `WorkflowRecord.workflow_type` identifies the protobuf request and
+response types as `workflow:<Request full name>-><Response full name>`.
+Keep a separate procedure
 mapping in the application/operator, or put enough route and explicit
 workflow/run identity in the application request or queue envelope to invoke
 the same generated RPC after a restart.
@@ -260,18 +259,7 @@ history or select an earlier run in the core point store.
 
 ## Cron
 
-Cron should create workflow runs; it should not be mixed into workflow execution.
-
-The intended convention is:
-
-```text
-schedule id -> workflow id + run id + protobuf input
-```
-
-For market-data workflows, a run ID should usually include the schedule fire time, for example:
-
-```text
-prices:aapl / 2026-05-02T09:30:00Z
-```
-
-This keeps reruns and backfills explicit.
+Map each schedule and fire time to the application request and stable run
+key. A schedule can use `prices:aapl` as its workflow ID and
+`2026-05-02T09:30:00Z` as its run ID. Restore progress from the stored
+`run_order_time`. Keep the run ID opaque to storage and scheduler code.

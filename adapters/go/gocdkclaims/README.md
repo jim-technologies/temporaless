@@ -1,37 +1,16 @@
-# GoCDK Claims Adapter
+# GoCDK create-only claims
 
-This is a decision adapter, not a Temporal compatibility adapter.
+Use `NewStore(bucket)` as the claims adapter alongside the authoritative
+protobuf record store. GoCDK's `IfNotExist` requests conditional creation.
+The adapter supports acquisition, run-scoped listing, and orderly deletion.
 
-## Purpose
+Use a driver with native create-if-absent for distributed execution, such as
+S3 or GCS. The file driver is a development fixture. Its mutex protects calls
+on one adapter instance only. Set
+`fileblob.Options{Metadata: fileblob.MetadataDontWrite}` for local use.
 
-The adapter exists only because GoCDK Blob exposes `WriterOptions.IfNotExist`, which maps to native object-store create-if-absent behavior in supported drivers.
+Create-only claims remain busy after lease expiry. Recover a stale claim with
+an operator procedure or provide a backend and contract that supports
+conditional takeover.
 
-OpenDAL remains the default storage layer for workflow, activity, timer, and
-event records.
-
-## Capability
-
-`CLAIM_CAPABILITY_CREATE_ONLY_CLAIMS`
-
-The adapter can create a claim object atomically when the object does not exist, perform ordinary idempotent deletion on orderly release, and list claims under one run for `DeleteRun` and claim-aware retention sweeps. It cannot refresh, conditionally release, or take over stale claims with compare-and-swap.
-
-A process-level mutex serializes `TryCreateClaim` calls within a single Store instance. This compensates for GoCDK fileblob's `IfNotExist` being implemented as Stat-then-Rename (racy across goroutines). For multi-process or distributed atomicity, rely on the underlying driver's native preconditions: S3 `If-None-Match`, GCS `ifGenerationMatch=0`.
-
-## Core Behavior
-
-With `claim_owner_id` enabled, Temporaless uses this adapter for the per-run
-`workflow:execution` claim and activity claims. Terminal workflow and activity
-records replay first. Otherwise an existing workflow execution claim returns a
-typed busy error even for the same owner; activity claims follow the same rule.
-Terminal and fully persisted retry boundaries release activity claims. An
-existing create-only claim also
-remains busy after its lease timestamp because expiry does not prove takeover
-is safe.
-
-Manual cleanup or a future CAS-capable adapter is required for stale claim recovery.
-
-## Rejected Behavior
-
-- no check-then-write locking
-- no Redis or database lock server
-- no stale claim takeover without generation, ETag, or equivalent CAS support
+[Claims and recovery](../../../docs/claims.md)

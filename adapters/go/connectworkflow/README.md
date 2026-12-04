@@ -1,16 +1,13 @@
-# ConnectRPC Workflow Trigger Adapter
+# ConnectRPC workflow handler
 
-`connectworkflow` adapts Temporaless' unary protobuf workflow wrapper to a
-standard ConnectRPC unary handler. The core workflow package remains
-transport-agnostic.
+Inside a generated ConnectRPC unary method, return
+`connectworkflow.Handle(ctx, request, options)`. The adapter calls
+`workflow.WrapWorkflow` with the application's protobuf types and caller-supplied
+IDs. The application configures storage, routing, and authorization.
 
-Use `connectworkflow.Handle` inside a generated service method. It unwraps the
-Connect request, calls `workflow.WrapWorkflow`, wraps the protobuf response,
-and maps known framework errors to standard ConnectRPC codes. Unknown errors
-pass through unchanged.
+`Handle` maps typed framework errors to ConnectRPC codes and preserves
+unrecognized errors. Use `ErrorToCode` when calling the core wrapper
+directly at a custom ConnectRPC boundary.
 
-Use `connectworkflow.ErrorToCode` when invoking the core wrapper directly at a
-custom ConnectRPC boundary.
-
-This adapter does not own storage, routing, authentication, scheduling, or
-workflow IDs. Configure those explicitly in the application.
+[Runnable Go service](../../../examples/go/quant-service/) ·
+[Triggering workflows](../../../docs/getting-started.md#add-a-boundary)

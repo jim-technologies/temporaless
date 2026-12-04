@@ -4,33 +4,16 @@
 // to satisfy the lint would worsen ergonomics for callers. Allow it.
 #![allow(clippy::result_large_err)]
 
-//! Temporaless — experimental Rust SDK.
+//! Experimental Temporaless SDK for Rust.
 //!
-//! # Scope (intentional)
+//! Use [`OpenDALStore`](storage::OpenDALStore) for canonical point records,
+//! [`run`](workflow::run) and [`execute_activity`](workflow::execute_activity)
+//! for async replay, and [`dispatch`] for in-process invocation.
+//! The SDK uses the native `opendal` crate and shared v2 protobuf records.
 //!
-//! This crate ships an [`OpenDALStore`](storage::OpenDALStore), a partial
-//! workflow/activity runtime, and an in-process dispatcher. Storage uses the
-//! canonical flat v2 paths and protobuf binary records shared with Go and
-//! Python.
-//!
-//! It does NOT yet ship the full first-class SDK surface: durable sleeps and
-//! durable activity backoff, events, production claim integration,
-//! ConnectStore, cron, and indexed timer scanning remain Go/Python features.
-//!
-//! # OpenDAL native
-//!
-//! Unlike the Go (`opendal-go-services`) and Python (`opendal` PyO3
-//! binding) SDKs which call into the Rust core via FFI, this crate uses
-//! the native `opendal` crate directly. Same wire format, same paths —
-//! workflows authored in Python or Go are fully readable here.
-//!
-//! # Conventions
-//!
-//! - All public types are re-exported from this crate root. Submodule
-//!   imports are an internal detail.
-//! - Async-only. The Python SDK is async-only end-to-end; Rust matches.
-//! - Generated proto types live under [`v1`] and mirror the Go/Python
-//!   `temporalessv1` / `temporaless_pb2` namespaces.
+//! Use the Go or Python runtime for claim-aware execution, durable waits,
+//! retry timers, and Connect serving. Generated messages are in [`v1`].
+//! Workflow and activity messages implement `prost::Name`.
 
 pub mod dispatch;
 pub mod storage;

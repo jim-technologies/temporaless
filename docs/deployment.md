@@ -1,17 +1,15 @@
 # Deployment
 
-Temporaless has no engine to deploy. What you deploy is:
+Deploy the application workflow service and a shared object store. Add
+scheduler and timer-scanner invocations for durable waits. Deploy a query
+index only for cross-run search or indexed retention.
 
-1. A **Store** backend (S3, GCS, Azure Blob, etc.) shared across processes.
-2. **Triggers** — any process that calls `workflow.Run` (a gRPC handler, a cloud function, a queue worker).
-3. Optional periodic jobs — **cron scheduler**, **timer scanner**, and, when you use an index, **janitor** — run as cron jobs, Kubernetes CronJobs, EventBridge schedules, etc.
-4. Optional **query index** for workflow listing, inspector views, and indexed retention sweeps.
-
-This doc walks through the standard production layout.
+Use the [production checklist](production-checklist.md) during rollout.
 
 ## 1. Production Store
 
-Swap the OpenDAL `fs` scheme for a cloud one. Atomic write semantics — important for concurrent writers — come from the cloud object store's native API.
+Use a backend with atomic object replacement. Claims and atomic event
+delivery also require a store that exposes native create-if-absent.
 
 ### Go
 
@@ -22,21 +20,23 @@ import (
     "github.com/jim-technologies/temporaless/core/go/storage"
 )
 
-operator, _ := opendal.NewOperator(s3.Scheme, opendal.OperatorOptions{
+operator, err := opendal.NewOperator(s3.Scheme, opendal.OperatorOptions{
     "bucket":   "prod-temporaless",
     "region":   "us-east-1",
     "endpoint": "https://s3.amazonaws.com",
 })
+if err != nil {
+    return err
+}
+defer operator.Close()
 store := storage.NewOpenDALStore(operator)
 ```
 
-### Python (async-only end-to-end)
+### Python
 
 ```python
-import asyncio
 import opendal
-
-from temporaless import OpenDALStore, Options, Workflow, run
+from temporaless import OpenDALStore
 
 operator = opendal.AsyncOperator(
     "s3",
@@ -47,14 +47,9 @@ operator = opendal.AsyncOperator(
 store = OpenDALStore(operator)
 
 
-async def my_workflow(workflow: Workflow, input):
-    ...
-
-
-asyncio.run(run(store, Options(...), input, ResultType, my_workflow))
 ```
 
-Python workflow bodies, activity bodies, and the entire storage / ConnectRPC surface are `async def`. Sync callables are rejected at wrap time. See `AGENTS.md` for the rationale.
+Python workflow and activity bodies and the Python store are asynchronous.
 
 For the storage RPC server, mount `asgi_application(store)` on any ASGI runner — `uvicorn`, `hypercorn`, etc:
 
@@ -73,94 +68,41 @@ run-scoped lists, latest-run pointer reads, and the due-timer ledger. If you
 also deploy a query index, mount
 `query_asgi_application(indexed_store)` separately for `RecordQueryService`.
 
-### Auth, rate limiting, tracing — standard ConnectRPC interceptors
+### Auth, rate limiting, tracing
 
-Both the server (`asgi_application`) and the client (`ConnectStore.from_address`) forward the standard ConnectRPC `interceptors=[...]` slot. Anything you'd already write for a gRPC/ConnectRPC service drops in unchanged — the framework's storage surface is just another ConnectRPC service.
+`asgi_application` and `ConnectStore.from_address` accept standard ConnectRPC
+interceptors. Use them for RPC logging, tracing, and policy on decoded
+requests. Authenticate in outer HTTP or ASGI middleware before consuming a
+body. ConnectRPC Python's metadata interceptor runs before the service
+method but after decoding unary requests. Set encoded body and read
+duration limits at ingress. Either reject request compression or enforce a
+decompressed-size and expansion-ratio ceiling there.
 
-`connectrpc.interceptor.Interceptor` is a *Union* of the four interceptor
-Protocols (`UnaryInterceptor`, `MetadataInterceptor`, `ServerStreamInterceptor`,
-`BidiStreamInterceptor`) — implement the one that matches your need. A
-`MetadataInterceptor` can enforce authorization before the service method, but
-connectrpc-python has already read and decoded the unary request at that point.
-Do not use an interceptor as the only unauthenticated-body DoS boundary: put
-authentication, raw-body limits, and slow-read protection in outer ASGI/HTTP
-middleware and the ingress. Interceptors remain the right seam for RPC-aware
-logging, tracing, and principal-level policy after that boundary.
-
-```python
-import hmac
-
-from connectrpc.code import Code
-from connectrpc.errors import ConnectError
-from connectrpc.request import RequestContext
-
-
-class BearerTokenAuth:
-    """Implements the MetadataInterceptor Protocol structurally — there is no
-    base class to subclass. Reject before the handler runs."""
-
-    def __init__(self, token: str) -> None:
-        self._token = token
-
-    async def on_start(self, ctx: RequestContext) -> dict:
-        authz = ctx.request_headers.get("authorization", "")
-        if not hmac.compare_digest(authz, f"Bearer {self._token}"):
-            raise ConnectError(Code.UNAUTHENTICATED, "missing or invalid token")
-        return {}
-
-    async def on_end(self, _token: dict, _ctx: RequestContext, _error: Exception | None) -> None:
-        return
-
-
-# Server side: every RecordStoreService RPC flows through it.
-app = asgi_application(store, interceptors=[BearerTokenAuth(token=secret), RateLimit()])
-
-# Client side: outgoing requests carry whatever the interceptor adds.
-remote = ConnectStore.from_address(
-    "https://temporaless.example.com",
-    interceptors=[BearerTokenClientInterceptor(token=read_token())],
-    timeout_ms=5_000,
-)
-```
-
-A complete runnable **ConnectStore-only** server — auth, structured JSON logging
-with correlation IDs, `/healthz` + `/readyz`, and graceful shutdown on SIGTERM
-— lives at `examples/py/production_server.py`. It fails closed unless
+The [Python storage server example](../examples/py/production_server.py)
+shows authentication, structured logs, process probes, and SIGTERM shutdown.
+It fails closed unless
 `AUTH_TOKEN` and `TEMPORALESS_STORAGE_SCHEME` are explicit; backend options
 come from the JSON string map `TEMPORALESS_STORAGE_OPTIONS` (empty by default).
 Ephemeral `memory` storage is rejected. Local `fs` storage requires the explicit
 `TEMPORALESS_ALLOW_UNSAFE_FS=1` acknowledgement and remains suitable only for
 one-node development.
-The Go counterpart at
-`examples/go/production-server` requires `AUTH_TOKEN` and
+The [Go counterpart](../examples/go/production-server) requires `AUTH_TOKEN` and
 `TEMPORALESS_STORAGE_ROOT`; because that example compiles only the filesystem
 driver, it also requires `TEMPORALESS_ALLOW_UNSAFE_FS=1` and is suitable only
 for a single-node deployment.
 
-Both examples authenticate at the outer HTTP/ASGI boundary before reading an
-RPC body, and impose an 8 MiB encoded-body limit plus an 8 MiB decoded Connect
-message limit. Go additionally sets finite HTTP header/read/write/idle
-timeouts. The Python guard buffers at most the configured encoded-body limit
-before entering ConnectRPC. Uvicorn/ASGI cannot by itself provide a reliable
-slow-upload or decompression-bomb boundary: the reverse proxy must cap encoded
-body size and read duration, and either reject request compression or enforce
-a decompressed-size/expansion-ratio ceiling. This is necessary because the
-current connectrpc-python server joins and decompresses a unary request before
-checking its decoded-message limit.
-
-These examples serve storage records only. They do **not** run cron, scan due
-timers, or invoke application workflows. Mount `BackgroundWorkers` in the
-application workflow service, run a separate operator process, or dispatch
-ticks from an external scheduler/queue. A generic storage service cannot know
-which application handler or transport should receive a due workflow.
-
-The trigger surface — your own `WorkflowService` that calls `workflow.run` — is also a normal ConnectRPC service, so the same interceptors apply there. There's no framework-specific auth model to learn.
+Both examples authenticate before reading RPC bodies and bound encoded
+bodies and decoded Connect messages to 8 MiB. Go also sets finite HTTP
+header, read, write, and idle timeouts. Run cron and timer dispatch in the
+application service, an operator process, or an external scheduler. These
+storage-only examples serve the record API.
 
 ### Why cloud over fs
 
-S3 and GCS provide atomic `PutObject` (the new object becomes visible only after upload). They also support native `If-None-Match: *` / `ifGenerationMatch=0` — true atomic create-if-absent. Without those, concurrent writers can corrupt records or break claim coordination.
-
-The OpenDAL `fs` scheme is intentionally not safe for concurrent writers; it's for development and small single-process deployments only. See `docs/hard-cases.md` for details.
+S3 and GCS support atomic object replacement and native create-if-absent.
+S3 uses `If-None-Match: *` and GCS uses `ifGenerationMatch=0`. Confirm the
+deployed adapter exposes the required capability. Reserve OpenDAL `fs` for
+local, single-process development. See [backend atomicity](hard-cases.md#backend-atomicity-expectations).
 
 ### Atomic event delivery in production
 
@@ -207,9 +149,12 @@ The bundled stores are create-only. Workflow claims are deleted on orderly exits
 
 ## 2. Mounting workflows as gRPC / ConnectRPC methods
 
-The framework's design is: **you write a normal gRPC handler, the framework decorates it as a workflow**. There is no Temporaless-specific handler shape. The same handler can be triggered over gRPC, ConnectRPC, or gRPC-Web. Invariant Protocol's generic TypeScript projection loads the same application descriptor to expose it through CLI, HTTP, and MCP.
+Wrap the generated unary service method with the Temporaless workflow
+adapter. Transport, routing, and interceptors stay on the application
+service. See the [canonical handler](canonical-workflows.md).
 
-For application services, keep that normal handler callable directly. Temporaless should be an opt-in durable wrapper around idempotent, retriable, scheduled, or long-running work; it should not sit on the critical path for ordinary API reads or routine synchronous actions. If the Temporaless store, timer scanner, query index, or background operators are unavailable, the service should continue serving direct in-process APIs and return an explicit unavailable/deferred result only for the workflow-backed operation.
+Keep ordinary in-process APIs independent of the workflow store and scanners.
+A workflow outage should affect the work that uses those dependencies.
 
 ### Go: `connectworkflow.Handle`
 
@@ -593,20 +538,10 @@ the timer scanner on every replica (because sleeps, retry backoffs, or
 timer-backed polls are latency-sensitive) and keep cron + janitor on a single
 operator replica.
 
-**Why this is opt-in, not leader-elected.** Coordination dances add
-complexity the framework explicitly rejects. The simpler answer: deployers
-choose which replicas run periodic work. If you mis-configure and two replicas
-both run a loop, terminal workflow records replay and indexed sweeps mirror
-idempotent run-prefix deletes. Overlapping first execution is serialized only
-when those workflow calls opt into `claim_owner_id` with an atomic claim
-store; otherwise the duplicate dispatch is at-least-once and must be safe at
-the activity boundary.
-
-**Skip the helper entirely** when your platform already provides
-scheduled invocations: Lambda + EventBridge, Cloud Run + Cloud Scheduler,
-Kubernetes CronJob, GitHub Actions schedule. Invoke the same stateless tick
-from that platform and retain the same at-least-once/idempotency assumptions;
-don't pay for both scheduling paths.
+Assign each periodic job to its operator replicas or to an external
+scheduler. Overlap is at-least-once. Terminal replays and idempotent deletes
+handle duplicates at their own boundaries. Use claims to coordinate first
+invocations and keep external activity side effects idempotent.
 
 ## 4. Multi-process and multi-region
 
@@ -614,17 +549,21 @@ don't pay for both scheduling paths.
 
 Terminal records serialize replayed results. When `claim_owner_id` is set, the deterministic `workflow:execution` claim also serializes live invocations and activity claims coordinate missing activity work. Without that opt-in, multiple workflow workers, schedulers, and scanners may overlap with at-least-once execution even when they share the same Store. Indexed janitors additionally use the query store. Recommended setup: one process pool per role (Lambda function, Cloud Run service, K8s Deployment, etc.), each scaled horizontally.
 
-### Multi-region active/active
+### Active regions
 
-The Store must replicate across regions. S3 cross-region replication, GCS multi-region buckets, etc. Eventual consistency is acceptable: workflows are keyed by `workflow_id + run_id`, so two regions writing the same record converge.
+Route every invocation, wake, and delivery for a workflow identity to one
+home region. Keep its claim and authoritative records in the same write
+domain. Asynchronous replicas can lag, and conditional object writes at one
+endpoint cannot coordinate another endpoint's live workers.
 
-Conflict points:
-- **Claim creation**: native `If-None-Match` / generation matches are atomic per-region but not cross-region. For active/active claims, partition workflows by region (route `workflow_id` prefix → home region) and let CRR catch up the records.
-- **Workflow records during execution**: do not rely on last-writer-wins to suppress side effects. Route each workflow identity to one home region or use a coordination system with cross-region atomicity.
+### Failover
 
-### Cold standby
-
-If multi-region is overkill, run hot in one region with regular S3/GCS replication to a backup region. On failover: point the Store at the backup. No state migration needed — records are the state.
+Before promoting a replica, stop the original writers and dispatchers.
+Verify that the restore point includes workflow records, active timer
+records, and their prepared due entries. Check stranded claims and reconcile
+external side effects before resuming triggers. The restore point, source
+retention, and verified replication lag determine data loss. Follow the
+[recovery runbook](runbook.md#8-disaster-recovery-bucket-gone).
 
 ## 5. Application rollout
 
@@ -678,18 +617,17 @@ Stored on the `ActivityRecord` / `WorkflowRecord` and visible via `inspector.Lis
 
 ### Real-time tracing / metrics / logging
 
-Workflow triggers are gRPC methods (`temporaless_connectworkflow.wrap_workflow_method` / `connectworkflow.Handle`). Use **standard ConnectRPC interceptors** for per-call observability — auth, rate limit, tracing, metrics, structured logging all use the same surface that the rest of your gRPC service mesh uses. There is nothing Temporaless-specific to learn.
+Mount tracing, metrics, and logging interceptors on the application service
+that invokes `temporaless_connectworkflow.wrap_workflow_method` or
+`connectworkflow.Handle`.
 
 ```python
-from connectrpc.interceptor import Interceptor
-from temporaless import asgi_application
-
 class TracingInterceptor:
     async def intercept_unary(self, call_next, request, ctx):
         with tracer.start_as_current_span(ctx.method.name):
             return await call_next(request, ctx)
 
-app = asgi_application(store, interceptors=[TracingInterceptor()])
+app = PriceServiceASGIApplication(PriceService(store), interceptors=[TracingInterceptor()])
 ```
 
 For activity-level spans inside a workflow body, use your tracer directly inline (`with tracer.start_as_current_span(...)`) — the same way you would in any other Python async function. The framework keeps these hooks at the standard RPC boundary and in
@@ -702,7 +640,8 @@ application code; replay has no dependency on a telemetry sink.
 - **Process crash mid-workflow without execution claims**: `IN_PROGRESS` remains and the next invocation re-executes the body; completed activities replay from their records.
 - **Process crash with a create-only execution claim**: `workflow:execution` may remain and later invocations return `ClaimBusyError`, even after its lease timestamp. After confirming the old worker is gone, delete the exact claim through `ClaimStore.delete_claim` / `DeleteClaim`. CAS takeover is future-only.
 - **Storage unavailable**: `workflow.Run` returns the storage error. Caller's responsibility to retry.
-- **Schedule missed during outage**: `cronscheduler.Tick` catches up — it dispatches every fire time between `last_fire` and `now`.
+- **Schedule missed during outage**: restore the last acknowledged fire and
+  invoke the next tick to catch up. Seed missing schedules from stable anchors.
 - **Manual event/dependency wait never re-invoked**: no timer exists unless the
   wait supplied `PollOptions`. Dispatch from the event/upstream completion path
   or enable durable polling with a stable timer ID.
@@ -713,23 +652,14 @@ application code; replay has no dependency on a telemetry sink.
 
 ## 8. Deployment shape
 
-The framework is platform-agnostic. The pieces you actually deploy:
+| Role | Responsibility |
+| --- | --- |
+| Application service | Serve workflow invocations through the application RPC, function, or queue worker. |
+| Cron trigger | Seed progress and dispatch the due schedule fires. |
+| Timer scanner | Dispatch due sleeps, retry backoffs, and polls. |
+| Query index and janitor, optional | Support search and sweep eligible quiesced runs. |
+| Object store | Keep authoritative records and the live wake ledger. |
 
-```
-Workflow service     N replicas    serves the ConnectRPC trigger surface
-Cron scheduler tick  1/min         calls Scheduler.tick(now)
-Timer scanner tick   1/min         dispatches due sleep, retry, and poll wakes
-Janitor (optional)   1/day         quiesces eligible runs, then calls claim-aware RecordQueryService.Sweep
-Query index           optional      Any RecordQueryService; SQLite reference adapter included
-Storage credentials  S3 / GCS / Azure Blob via your secret manager
-Bucket               production-temporaless
-```
-
-Pick whichever platform you already operate:
-
-- **Serverless (recommended for new deploys):** AWS Lambda + API Gateway + EventBridge schedules, or Cloud Run + Cloud Scheduler, or Modal, or Fly Machines. The 3 "tick" jobs map to scheduled functions.
-- **Containers:** ECS / Cloud Run / Knative — the same image runs the workflow service; the ticks are scheduled invocations.
-- **VMs + cron:** the workflow service is a long-lived `uvicorn` process; the ticks are cron(8) entries.
-- **Kubernetes:** Deployment for the workflow service, three CronJobs for the ticks. Most heavyweight option; pick only if you already operate K8s for unrelated reasons.
-
-The state lives in the bucket. The processes are interchangeable.
+Run these roles on the platform you already operate. Scheduled functions,
+Kubernetes CronJobs, or a resident operator process can drive the same
+[tick and acknowledgement contract](scheduling.md#external-scheduler-and-queue-contract).

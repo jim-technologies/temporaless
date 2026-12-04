@@ -7,76 +7,41 @@ workflow records in object storage. The stateless service can scale to zero.
 
 | View | Contents |
 | --- | --- |
-| Workflows | Latest run of each workflow ID in the selected namespace. Filter by status. |
+| Workflows | Latest run per workflow ID in the selected namespace. Filter by status. |
 | Runs | Runs of the selected workflow ID, newest first. |
-| Run | Summary, pending state, derived history, activity and timer records, inputs, results, and the full `DescribeRun` document. |
-| Scheduled wakes | Due and overdue entries. Disagreements with canonical timers are flagged. |
+| Run | Summary, derived history, activities, timers, inputs, results, and the full `DescribeRun` document. |
+| Scheduled wakes | Due and overdue entries, with disagreements against canonical timers flagged. |
 
 Use **History by boundary** to filter by activity ID, status, or failure.
-A retrying row shows its attempt count, last failure, and next retry when
-recorded. Its duration runs from the first recorded attempt to the time of
-the read. See [run inspection](inspection.md) for derived states and record
-history.
+Retrying rows show recorded attempts, the last failure, and the next retry.
+The URL preserves the selected store, workflow, and run. The console polls
+for updates and shows the last refresh time.
 
-The **UTC / Local** switch changes the display time zone for that browser.
-The page URL preserves the selected store, workflow, and run. Use the last
-refresh time to assess freshness. Error details include the server reason,
-code, and request ID. A panel call times out after 30 seconds.
-
-Use the [runbook](runbook.md) and [operator CLI](operator-cli.md) for events,
-retries, and reset procedures.
-
-## How it is built
-
-```text
-browser ──► temporaless-console (Go, stateless)
-            ├─ GET  /, /assets/*      embedded UI (Vite host, built with Node at build time)
-            ├─ GET  /ui/config        title, auth mode, and the executions template; no secrets
-            ├─ POST /<service>/<method>  Connect/HTTP  ┐ bearer authentication
-            ├─ POST /mcp                 MCP          ┘ on every call
-            ├─ gRPC (optional listener)
-            └─ GET  /healthz, /readyz
-                     │
-                     ▼  Invariant Protocol server, request validation
-            temporaless.v1.RunInspectionService   (adapters/go/inspection)
-            TerminalService (adapters/go/console)
-                     │
-                     ▼  bounded listings and point reads, read-only credentials
-            OpenDAL fs or s3 record store
-```
-
-- [`adapters/go/inspection`](../adapters/go/inspection) implements
-  `RunInspectionService` over the bucket.
-- [`adapters/go/console`](../adapters/go/console) projects it onto the public
-  terminal-core dashboard contract (vendored under `third_party/`), bundles
-  the `executions.json` template, and holds the authentication, scoping, and
-  page-token code.
-- `cmd/temporaless-console` reads the configuration, opens the stores, and
-  serves. Its UI host (`cmd/temporaless-console/ui`) only renders the
-  template; every source and payload is decided server-side.
-
-Any host that speaks the dashboard contract can render the same template
-against `TerminalService` instead of the embedded UI.
+The Go binary serves its embedded UI, Connect and MCP, and optional native
+gRPC. [Inspection](../adapters/go/inspection) reads the records.
+[Console](../adapters/go/console) supplies authorization, paging, and the
+dashboard template. Read the [runbook](runbook.md) or use the
+[operator CLI](operator-cli.md) for resets and repairs.
 
 ## Observe a run
 
-`TerminalService.Stream` accepts the `temporaless.run.summary` source and the
-`store`, `namespace`, `workflow_id`, and `run_id` parameters. It uses the same
-read-only tenant checks as `Get`. Use native Connect framing on the
-descriptor's `/{package.Service}/Stream` route or call the optional gRPC
-listener.
+`TerminalService.Stream` accepts source `temporaless.run.summary` with the
+`store`, `namespace`, `workflow_id`, and `run_id` parameters. It applies the
+same read-only tenant checks as `Get`.
 
-The server reads a summary immediately, then checks the record store every
-three seconds while the run is in progress. An observation ends once it
-sees a terminal state or reaches its 15-second observation window. A storage
-call in progress may finish later. The console discards results after the
-window closes. Start another observation to follow the same run. The console
-accepts up to eight concurrent
-observations per instance.
+- **Connect or native gRPC:** receives each summary as a streamed message.
+  Use the procedure path from the generated service descriptor.
+- **MCP:** discover the Stream tool and call it at `POST /mcp`. The current
+  dependency supports the `2026-07-28` and `2025-11-25` profiles. For SSE,
+  accept both JSON and SSE and send `params._meta.progressToken`. The stream
+  reports progress counts and ends with one bounded JSON-RPC result.
+  [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 
-When the Invariant Protocol dependency supports MCP Streamable HTTP, the
-same tool at `POST /mcp` can return request-scoped SSE progress and a final
-bounded result. Follow the Invariant Protocol MCP profile your build pins.
+An observation sends an initial summary as soon as the read completes and
+checks the store every three seconds while the run is active. It stops at a
+terminal state or after a 15-second observation window. Results from late
+storage reads are discarded. Start a new observation to keep following the
+run. Each instance accepts eight concurrent observations.
 
 ## Run it locally
 
@@ -94,11 +59,14 @@ EOF
 build/temporaless-console -config console.yaml
 ```
 
-Open <http://127.0.0.1:8080>. Pass `-check` to validate configuration and open
-the stores before exiting. For UI development, run `npm run dev` in
-`cmd/temporaless-console/ui`. It proxies the API to `CONSOLE_URL`, which
-defaults to `http://127.0.0.1:8080`. Run `npm test` in the same directory
-to test the UI host.
+Open <http://127.0.0.1:8080>. Set `filesystem.root` to the directory
+containing the `temporaless/v2` tree. Pass `-check` to validate the
+configuration and open the stores before exiting.
+
+For UI development, run `npm ci` and `npm run dev` in
+`cmd/temporaless-console/ui` inside the Flox environment. Vite proxies the UI
+configuration and RPC requests to `CONSOLE_URL`, which defaults to
+`http://127.0.0.1:8080`. Run `npm test` there to test the UI host.
 
 ## Configuration
 
@@ -154,14 +122,12 @@ limits: {defaultPageSize: 50, maxPageSize: 100}
 |---|---|---|
 | `loopback` | Development | The listener must bind to loopback. The API requires `localhost` or a loopback IP in `Host` and accepts browser requests from the same origin. This mode uses no bearer token. |
 | `staticToken` | A private network | One bearer token from a mounted file (at least 16 bytes); sees every store. |
-| `jwt` + `openfga` | Hosted, multi-tenant | ES256/RS256 JWTs verified against a JWKS URL or file (issuer, audience, expiry, 30 s leeway; subject and tenant claims configurable). A store is visible only when its `workspace` equals the token's tenant and OpenFGA allows `user:<sub> <readRelation> workspace:<workspace>`; payload values also need `payloadRelation`. Decisions are cached for 30 s, and an OpenFGA outage fails closed. |
+| `jwt` + `openfga` | Hosted, multi-tenant | ES256/RS256 JWTs verified against a JWKS URL or file (issuer, audience, expiry, 30 s leeway; subject and tenant claims configurable). A store is visible only when its `workspace` equals the token's tenant and OpenFGA allows `user:<sub> <readRelation> workspace:<workspace>`; payload values also need `payloadRelation`. Decisions are cached for 30 s. Failed relationship checks deny access. |
 
-In either bearer mode the UI asks for a token, keeps it in the tab's memory
-only, and checks it with one `GetInspectionCapabilities` call (which reads
-no records) before it opens the dashboard, so a mistyped or expired token is refused once
-at the sign-in form rather than by every panel. When the console refuses the
-token later (an expired JWT, a rotated static token), the page asks for a new
-one and reopens the same store, workflow, and run, which the page URL keeps.
+The browser keeps the bearer token in tab memory and checks it with
+`GetInspectionCapabilities` before opening the dashboard. After an
+authentication failure, sign in again to resume the same view. Restart the
+console to load a changed static token file.
 
 Tenancy is one store per tenant root: point each tenant's store at its own
 bucket prefix and name the tenant in `workspace`. Scope is always taken from
@@ -181,8 +147,8 @@ cannot be replayed under another scope.
 - Mount a writable, executable `/tmp` or `TMPDIR`. OpenDAL unpacks its
   embedded native library there and removes it after the stores open.
   Configure `exec` on Docker tmpfs mounts.
-- Use `GET /healthz` and `GET /readyz`. Both avoid bucket reads. A scaler
-  can start the service on demand.
+- Use `GET /healthz` and `GET /readyz` for process probes. Both avoid bucket
+  reads. Use an authenticated inspection request to verify store access.
 - Run `flox activate -- make image-check` to verify the container with
   read-only mounts, dropped capabilities, and the configured tmpfs. The
   target checks startup, authenticated and rejected calls, graceful
@@ -204,7 +170,6 @@ the UI lock with `npm install`. The version check enforces the shared pin.
 
 ## Inspection limits
 
-Bucket-native inspection requires a store, namespace, and workflow scope.
-Global status or time search requires the optional query index. Run history
-comes from retained point records. The console shows the available records
-and payloads without requiring a scheduler or a separate history service.
+Bucket inspection is bounded to the selected store and namespace. Drill
+down by workflow and run. The history view derives from retained point
+records. For global status or time search, query a separate index.

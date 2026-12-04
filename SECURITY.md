@@ -1,17 +1,9 @@
-# Security Policy
+# Security policy
 
-## Supported versions
+Security fixes target the latest tagged release line and the current `main`
+branch.
 
-Temporaless is pre-1.0. Security fixes are provided only for the latest tagged
-release line and the current `main` branch. Older release lines are unsupported.
-
-## Reporting a vulnerability
-
-Please email [jjkoh95@gmail.com](mailto:jjkoh95@gmail.com) with the subject
-`Temporaless security report` instead of opening a public issue. Include the
-affected tag or commit SHA, a minimal reproduction, the expected impact, and
-any known mitigations. Do not include credentials or production data that are
-not necessary to reproduce the issue.
-
-Temporaless packages are distributed from Git only. Reports should identify the
-exact immutable commit used by the affected deployment.
+Report a vulnerability privately to [jjkoh95@gmail.com](mailto:jjkoh95@gmail.com)
+with the subject `Temporaless security report`. Include the exact deployed Git
+commit or tag, a minimal reproduction, the impact, and any known mitigation.
+Use synthetic values in place of credentials and production data.

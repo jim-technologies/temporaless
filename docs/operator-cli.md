@@ -1,17 +1,16 @@
 # Operator CLI
 
-The bundled `cmd/temporaless` binary is a thin local-filesystem operator tool.
-It registers only the OpenDAL `fs` service and reads the same protobuf records
-used by replay. For cloud stores, use authenticated
-`RecordStoreService`/`RecordQueryService` clients or generated remote operator
-tooling; do not add cloud credentials to this binary.
+`cmd/temporaless` opens a local OpenDAL filesystem root and reads the
+protobuf records used by replay. For remote storage, use the
+[authenticated storage APIs](storage-rpc.md) or the
+[read-only console](console.md).
 
-## Describe One Run
+## Describe one run
 
-`describe-run` composes point reads into one operator-friendly view of a run:
+Run this command from the repository root.
 
 ```sh
-go run ./cmd/temporaless \
+flox activate -- go run ./cmd/temporaless \
   --store-root /var/lib/temporaless \
   describe-run \
   --namespace default \
@@ -19,54 +18,28 @@ go run ./cmd/temporaless \
   --run-id 2026-08-12
 ```
 
-Put `--json` before the subcommand for machine-readable output:
+Place `--json` before `describe-run` for structured output. Set
+`--store-root` to the directory that contains `temporaless/v2`.
 
-```sh
-go run ./cmd/temporaless \
-  --store-root /var/lib/temporaless \
-  --json \
-  describe-run \
-  --workflow-id prices:aapl \
-  --run-id 2026-08-12
-```
+The CLI reads the workflow and lists its activities, timers, events, and
+available claims. Records are sorted by protobuf key within each kind.
+Reads happen separately, so concurrent writes can change the view during
+inspection. The bundled filesystem adapter reports `claimsInspected: false`.
+Treat its empty claims array as unavailable evidence.
 
-The command gets the workflow record and lists that run's activity, timer,
-event, and, when supported, claim records. Records within each kind are sorted
-by their protobuf key, so unchanged durable state produces stable output. It
-uses only the point-store surface; a query index and `RecordQueryService` are
-not required.
+## JSON output
 
-The JSON envelope has `formatVersion: 1` and the top-level fields `key`,
-`workflow`, `activities`, `timers`, `events`, `claims`, `claimsInspected`, and
-`snapshotConsistency`. Record bodies follow the pre-release `temporaless.v1`
-protobuf schema and may evolve with that schema; consumers should check the
-format version rather than infer a contract from field presence.
+Check `formatVersion: 1` before reading the envelope. The envelope contains
+`key`, `workflow`, `activities`, `timers`, `events`, `claims`,
+`claimsInspected`, and `snapshotConsistency`.
 
-This is durable evidence, not an event history or a transactionally consistent
-snapshot. Each returned protobuf record is authoritative, but the command
-performs several reads, so a workflow writing concurrently can change between
-them. The bundled local `fs` configuration does not expose run-scoped claim
-listing and therefore always reports `claimsInspected: false`; its empty
-`claims` array is not proof that no claim exists. Custom or authenticated
-operator tooling may supply a claim lister and report `true`.
-
-Application payloads are `google.protobuf.Any`. The local CLI does not fetch
-or guess application descriptors. Its JSON representation therefore keeps an
-unknown value in an opaque envelope containing its type URL and base64-encoded
-protobuf bytes:
+The CLI uses an opaque envelope for application `google.protobuf.Any`
+values. Decode the base64 bytes with the exact application descriptor.
+This encoding is shared by the CLI's JSON and JSON Lines output.
 
 ```json
 {"typeUrl":"type.googleapis.com/acme.v1.Request","valueBase64":"CAE="}
 ```
 
-Decode those bytes with the exact application descriptor when a typed view is
-needed. This is intentionally Temporaless CLI JSON, not standard ProtoJSON;
-objects containing this envelope cannot be passed directly to
-`protojson.Unmarshal`. The same descriptor-free representation is used by the
-other CLI JSON and JSON Lines commands, so application-defined payloads never
-make generic inspection fail merely because their generated code is not
-linked.
-
-To render intended flow as well as actual durable evidence, pair this snapshot
-with an application-supplied `WorkflowPlan`; see
-[`visual workflows`](visual-workflows.md).
+To display the intended flow beside the durable evidence, supply a
+[workflow plan](visual-workflows.md).

@@ -1,22 +1,9 @@
 # Operator Runbook
 
-What to do when things go wrong in production. Each entry: **symptom**, **diagnostic command**, **fix**. Pair with [`docs/production-checklist.md`](production-checklist.md) (pre-launch) and [`docs/hard-cases.md`](hard-cases.md) (known sharp edges).
-
-The framework's design means most operator work is **reading records out of object storage and selectively deleting/resetting them**. There's no engine state to repair, no leader to evict, no quorum to fix.
-
-The bundled `cmd/temporaless` binary is deliberately local-filesystem only and
-registers only OpenDAL `fs`. For S3, GCS, and other cloud stores, perform
-these procedures through authenticated ConnectStore/RecordQueryService clients
-or generated remote operator tooling. Do not put cloud credentials into the
-local CLI.
-
-The bearer token in the production-server examples represents one trusted
-internal principal. In production, authorize each RPC and use separate
-least-privilege identities for workflow runtimes and operators; reset, delete,
-sweep, claim cleanup, and timer-repair procedures require the operator
-identity.
-
----
+Read the canonical records before making changes. Use the
+[operator CLI](operator-cli.md) for a local filesystem root and authenticated
+storage clients for remote records. Use a separate, least-privilege operator
+identity for resets, deletes, sweeps, claim cleanup, and timer repairs.
 
 ## 1. Workflow stuck in `IN_PROGRESS` past expected duration
 
@@ -43,17 +30,21 @@ from temporaless.inspector import list_in_flight_workflows
 from temporaless_indexstore import IndexedStore
 import opendal
 
-store = IndexedStore.from_opendal(opendal.AsyncOperator("s3", root="..."), "/var/temporaless/index.sqlite")
+store = IndexedStore.from_opendal(
+    opendal.AsyncOperator("s3", bucket="example-bucket", region="us-east-1"),
+    "/var/temporaless/index.sqlite",
+)
 for wf in await list_in_flight_workflows(store):
-    if wf.workflow_id == "the-stuck-one":
-        print(wf)  # check created_at, last activity_id, pending events
+    if wf.key.workflow_id == "the-stuck-one" and wf.key.run_id == "the-run-id":
+        print(wf)
 ```
 
-Inspect the actual records (the framework's transparency promise — they're protobuf at deterministic paths):
+For a direct S3 check, use the application's run path under the bucket
+root. The prefix contains `workflow.binpb` and whichever child record kinds
+exist for the run.
 
 ```sh
-aws s3 ls s3://your-bucket/temporaless/v2/default/<wf_id>/<run_id>/
-# Should show workflow.binpb plus activity/, timer/, event/, claim/ subdirs
+aws s3 ls 's3://example-bucket/temporaless/v2/default/prices:aapl/2026-08-12/'
 ```
 
 **Common causes & fixes:**
@@ -168,14 +159,12 @@ Inspect that pool in the claim backend and compare each slot's caller-supplied `
 
 ## 3. Storage backend outage (S3 / GCS / Azure)
 
-**Symptom:** All RPCs fail with 5xx. Application logs show OpenDAL errors.
+**Symptom:** Store-dependent calls fail and logs show storage errors.
 
-**Diagnose:**
-
-```sh
-# Confirm the backend is the issue, not your application
-aws s3 ls s3://your-bucket/  # or gsutil ls / az storage blob list
-```
+**Diagnose:** Test a bounded request against the configured endpoint and key
+prefix with the service's identity. Check network, permissions, and backend
+availability. A successful listing under an operator identity does not prove
+the service can read and write.
 
 **Recovery:**
 
@@ -236,28 +225,10 @@ guessing an ordering value from an opaque run ID.
 
 **Symptom:** Auth interceptor logs `auth.token_mismatch` for legitimate clients.
 
-**Cause:** Token was rotated server-side but clients still have the old token cached.
-
-**Fix:**
-
-- Confirm via your secret manager (Vault / SSM / Secret Manager / env var) that the server-side token matches what clients have.
-- Rotate clients to the new token (push via your config-management tool).
-- For graceful rotation in the future: support two valid tokens during a
-  window. Adapt `BearerTokenAuth` in `examples/py/production_server.py` and
-  `bearerTokenAuth` in `examples/go/production-server/main.go` to accept a
-  list:
-
-  ```python
-  import hmac
-
-  if not any(
-      hmac.compare_digest(authz, f"Bearer {token}")
-      for token in self._valid_tokens
-  ):
-      raise ConnectError(Code.UNAUTHENTICATED, ...)
-  ```
-
-  Issue both tokens (current + previous) for the rotation window, rotate clients, then drop the old token.
+**Fix:** Check which credential version clients and servers loaded, then
+update or restart the affected processes. Rotate through the credential
+provider, leaving a brief overlap where its authentication policy supports
+both credentials. Retire the previous credential after clients have switched.
 
 ---
 
@@ -337,17 +308,13 @@ Read the previous-instance logs (Lambda → CloudWatch, Cloud Run → Logging, s
 
 ## 8. Disaster recovery: bucket gone
 
-**Severity:** Catastrophic. The framework has no off-bucket state — losing the bucket loses all workflow history.
-
-**Recovery:**
-
-1. **Restore from cross-region replication** if you set it up (you should have — see `docs/production-checklist.md`). Point the OpenDAL operator at the replica until the primary is back.
-2. **Restore from versioning** if the loss was a delete, not a region-wide outage. S3 versioning lets you `s3api list-object-versions` and recover deleted objects.
-3. **Replay from upstream sources.** If you can't recover the bucket, you'll lose the workflow record state but your activity bodies' *side effects* (writes to your database, vendor API calls) are still there. New workflow runs with fresh `run_id`s will record their own state going forward.
-
-The framework deliberately makes this DR scenario boring — there's no separate database to back up, no quorum to restore. Your bucket backup IS the framework's backup.
-
----
+1. Stop every writer and dispatcher before restoring or promoting a bucket.
+2. Choose a coherent restore point from versioning, snapshots, or a replica.
+   Verify workflow, activity, and timer records together with prepared due
+   entries. Record the actual lag and check the storage configuration.
+3. Reconcile any ambiguous external writes and stranded claims before
+   enabling triggers. If replay records are lost, reconstruct from upstream
+   data and use new run IDs only for work intended to execute again.
 
 ## 9. CronJob double-firing schedules
 
@@ -355,7 +322,11 @@ The framework deliberately makes this DR scenario boring — there's no separate
 
 **Cause:** Two cron-scheduler instances ticked at the same time and both dispatched. A terminal run replays, but two first invocations can overlap unless the dispatched workflow sets `claim_owner_id` and uses an atomic claim store. In that mode one invocation runs and the other receives `ClaimBusyError`; without it, treat dispatch as at-least-once and keep activities idempotent.
 
-If you want to suppress duplicate dispatches after restarts (to save the workflow-run round-trip), seed the scheduler with `cronscheduler.LastFireFromRuns` / `last_fire_from_runs`. It reads the latest-run pointer for each schedule and both schedulers converge on the same last-fire state.
+Restore the last acknowledged fire or seed from a stable bootstrap anchor
+before the next tick. `LastFiresFromRuns` and `last_fires_from_runs` can seed
+from latest-run pointers, which may lag or regress when writers overlap.
+Use a serialized cursor if monotonic schedule progress is required.
+See [one-shot cron ticks](scheduling.md#bootstrapping-one-shot-cron-ticks).
 
 ---
 

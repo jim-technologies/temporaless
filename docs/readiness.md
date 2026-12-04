@@ -1,17 +1,8 @@
-# Architecture Review And Readiness
+# Production readiness
 
-Temporaless implements most core primitives for bounded, serverless workflow
-replay. **Unattended production operation still requires additional pieces**:
-reliable invocation, wake delivery, side-effect idempotency, crash recovery,
-and downstream projections remain application or deployment responsibilities.
-Go and async Python are the first-class execution targets.
-
-The architecture is deliberately small: an application-owned unary protobuf
-handler runs against authoritative protobuf point records at deterministic
-flat keys. Completed boundaries replay; pending work executes current code.
-ConnectRPC exposes remote boundaries. Optional CloudEvents feed downstream
-logs and indexes; Iceberg is the conventional analytical target. Neither an
-index nor an analytical database participates in core replay.
+Go and async Python run the core workflow runtime. Applications supply
+reliable invocation, wake delivery, side-effect idempotency, and crash
+recovery. Optional storage projections support inspection and analytics.
 
 | Critical piece | Readiness and evidence |
 |---|---|
@@ -25,8 +16,7 @@ index nor an analytical database participates in core replay.
 | Logging and index notifications | Optional Go/Python storage-server interceptors emit CloudEvents containing protobuf keys after successful mutation RPCs. Publication is best-effort. [Go interceptor](../adapters/go/cloudevents/interceptor.go), [Python interceptor](../adapters/py/cloudevents/src/temporaless_cloudevents/adapter.py). |
 | Query and analytical projections | Optional SQLite reference index is shipped. ClickHouse and Iceberg have a documented integration contract; production projectors, catalog wiring, and live backend conformance tests are not shipped. [SQLite adapter](../adapters/py/indexstore/README.md), [projection contract](clickhouse-iceberg.md). |
 
-The remaining critical responsibilities are explicit design boundaries, not
-features that a deployment can assume are already provided:
+## Deployment responsibilities
 
 1. **Durable invocation and wakes.** Supply a durable queue or equivalent
    retryable handoff, cron trigger, due-timer dispatch, and application routing.
@@ -73,17 +63,5 @@ features that a deployment can assume are already provided:
    dependency polling and process cancellation do not provide them.
    [Capability comparison](comparisons.md), [compatibility scope](temporal-adapter.md).
 
-This review fixes a Go activity-claim leak when the authoritative refresh fails
-before the activity body starts, and corrects the deployment examples to seed
-fresh one-shot cron processes from stable bootstrap anchors. These changes
-remove avoidable stalls; they do not remove the recovery responsibilities
-above. [Claim regression tests](../core/go/workflow/activity_claim_test.go),
-[deployment recipe](deployment.md#cron-scheduler),
-[runnable cron example](../examples/py/stocks_cron.py).
-
-For one pass through the design, read [architecture](architecture.md),
-[canonical application workflows](canonical-workflows.md),
-[scheduling](scheduling.md), [hard cases](hard-cases.md), and
-[the projection contract](clickhouse-iceberg.md), then apply the
-[production checklist](production-checklist.md). The [SDK matrix](sdks.md)
-records the narrower capabilities of the additional language packages.
+Use the [production checklist](production-checklist.md) before enabling
+unattended invocation and recovery.

@@ -1,5 +1,8 @@
-# Embedded UI
+# Embedded console UI
 
-`make build-console` builds `ui/` into `assets/dist/` (ignored by Git) and
-then the console binary, which embeds it. A binary built without it still
-serves the read-only API and a page that says how to build the UI.
+From the repository root, run `flox activate -- make build-console`.
+This builds the UI into `assets/dist/` alongside this README and embeds it
+in `build/temporaless-console`. A binary built without the assets serves the
+read-only API and a build-instructions page.
+
+[Console configuration and authentication](../../../docs/console.md)
