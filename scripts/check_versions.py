@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SEMVER_COMPONENT = r"(?:0|[1-9][0-9]*)"
 SEMVER = re.compile(rf"{SEMVER_COMPONENT}\.{SEMVER_COMPONENT}\.{SEMVER_COMPONENT}")
 INVARIANT_PACKAGE = "@jim-technologies/invariant-protocol"
-INVARIANT_REPOSITORY = "github.com/jim-technologies/invariantprotocol.git"
+INVARIANT_MODULE = "github.com/jim-technologies/invariantprotocol"
+INVARIANT_REPOSITORY = f"{INVARIANT_MODULE}.git"
+GO_PSEUDO_REVISION = re.compile(
+    rf"v{SEMVER.pattern}-(?:[0-9A-Za-z.-]+\.)?[0-9]{{14}}-([0-9a-f]{{12}})"
+)
 INVARIANT_SPEC = re.compile(
     rf"git\+https://{re.escape(INVARIANT_REPOSITORY)}#([0-9a-f]{{40}})"
 )
@@ -328,6 +332,31 @@ def main() -> int:
             errors.append(
                 f"package-lock.json locked {INVARIANT_PACKAGE} must have sha512 integrity"
             )
+    go_invariant_version = captured(
+        "go.mod", rf"^(?:[ \t]+|require[ \t]+){re.escape(INVARIANT_MODULE)}[ \t]+(\S+)"
+    )
+    pseudo_revision = GO_PSEUDO_REVISION.fullmatch(go_invariant_version)
+    if pseudo_revision is not None:
+        if invariant_sha is not None and not invariant_sha.startswith(
+            pseudo_revision[1]
+        ):
+            errors.append(
+                f"go.mod pins {INVARIANT_MODULE} at {go_invariant_version}, "
+                f"but package.json pins Git commit {invariant_sha}"
+            )
+    elif re.fullmatch(rf"v{SEMVER.pattern}", go_invariant_version) is not None:
+        if isinstance(locked_invariant, dict) and go_invariant_version[
+            1:
+        ] != locked_invariant.get("version"):
+            errors.append(
+                f"go.mod pins {INVARIANT_MODULE} at {go_invariant_version}, "
+                f"but package-lock.json pins version {locked_invariant.get('version')!r}"
+            )
+    else:
+        errors.append(
+            f"go.mod must pin {INVARIANT_MODULE} to a release or Git pseudo-version"
+        )
+
     allow_scripts = package.get("allowScripts", {})
     invariant_script_keys = (
         {

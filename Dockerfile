@@ -22,11 +22,11 @@
 # Every base image is pinned by tag and digest here, once; update the tag and
 # the digest together. IMAGE_VERSION, IMAGE_REVISION and IMAGE_CREATED set
 # the OCI version, revision and created labels of both runtime stages.
-ARG NODE_IMAGE="node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5"
-ARG GO_IMAGE="golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d"
-ARG DEBIAN_IMAGE="debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
-ARG DISTROLESS_IMAGE="gcr.io/distroless/base-debian13@sha256:0e48b9bcd868bce9fa872cee10b52961d9e32677823da4bf68eefb44f38e7b9d"
-ARG PYTHON_IMAGE="python:3.14.10-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f"
+ARG NODE_IMAGE="node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389"
+ARG GO_IMAGE="golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28"
+ARG DEBIAN_IMAGE="debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+ARG DISTROLESS_IMAGE="gcr.io/distroless/base-debian13@sha256:1eb7e763df3f75a0d0eab87368f04e1bc61ce268caf3f2cbae765fa8fd4fd3e8"
+ARG PYTHON_IMAGE="python:3.14.10-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
 ARG UV_IMAGE="ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f"
 
 FROM ${UV_IMAGE} AS uv
@@ -43,13 +43,15 @@ COPY cmd/temporaless-console/ui/ ./
 RUN npm run build
 
 FROM ${GO_IMAGE} AS console-build
+ARG GOPROXY=https://proxy.golang.org,direct
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY core/go core/go
 COPY adapters/go adapters/go
+COPY third_party/opendal-go third_party/opendal-go
 COPY cmd/temporaless-console cmd/temporaless-console
 COPY --from=console-ui /src/cmd/temporaless-console/assets/dist cmd/temporaless-console/assets/dist
-RUN --mount=type=cache,target=/root/go/pkg/mod \
+RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/temporaless-console ./cmd/temporaless-console
 

@@ -15,6 +15,18 @@ cd "$repo_root"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
+echo "==> Invariant Protocol Go and TypeScript Git revision"
+python3 scripts/check_versions.py
+invariant_module="github.com/jim-technologies/invariantprotocol"
+invariant_commit="$(node -p 'require("./package.json").dependencies["@jim-technologies/invariant-protocol"].split("#")[1]')"
+go_pin="$(GOWORK=off go list -mod=readonly -m -f '{{if .Replace}}(replacement){{else}}{{.Version}}{{end}}' "$invariant_module")"
+git_pin="$(GOWORK=off go list -m -f '{{.Version}}' "$invariant_module@$invariant_commit")"
+if [ "$go_pin" != "$git_pin" ]; then
+  echo "Go uses Invariant Protocol $go_pin. TypeScript commit $invariant_commit resolves to $git_pin." >&2
+  exit 1
+fi
+echo "Go and TypeScript resolve to $invariant_commit ($git_pin)"
+
 echo "==> npm audit (npm lockfiles)"
 npm audit --audit-level=moderate
 (cd cmd/temporaless-console/ui && npm audit --audit-level=moderate)

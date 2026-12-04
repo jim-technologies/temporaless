@@ -45,7 +45,7 @@
       "nodejs": {
         "pkg-path": "nodejs_26",
         "pkg-group": "node",
-        "version": "26.13.1"
+        "version": "26.14.0"
       },
       "python314": {
         "pkg-path": "python314",
@@ -1200,93 +1200,6 @@
       "priority": 5
     },
     {
-      "attr_path": "nodejs_26",
-      "broken": false,
-      "derivation": "/nix/store/p0fwzwji7fwcbn927db1r6a16vyyd1z1-nodejs-26.13.1.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "nodejs-26.13.1",
-      "pname": "nodejs_26",
-      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "rev_count": 1132319,
-      "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T05:52:02.360721Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "26.13.1",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/ss6jkzyk8k5c4w4nds02ar0858c8apyw-nodejs-26.13.1"
-      },
-      "system": "aarch64-darwin",
-      "group": "node",
-      "priority": 5
-    },
-    {
-      "attr_path": "nodejs_26",
-      "broken": false,
-      "derivation": "/nix/store/cd8glmgb8ly8kv3mfk1lni9pywgdpbq4-nodejs-26.13.1.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "nodejs-26.13.1",
-      "pname": "nodejs_26",
-      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "rev_count": 1132319,
-      "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T06:21:12.359904Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "26.13.1",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/cx4xlma83nn7vvniig3f6wx1v78wxss9-nodejs-26.13.1"
-      },
-      "system": "aarch64-linux",
-      "group": "node",
-      "priority": 5
-    },
-    {
-      "attr_path": "nodejs_26",
-      "broken": false,
-      "derivation": "/nix/store/1ygafncnb9lsjgs1rz0100xn16xzgm1k-nodejs-26.13.1.drv",
-      "description": "Event-driven I/O framework for the V8 JavaScript engine",
-      "install_id": "nodejs",
-      "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "name": "nodejs-26.13.1",
-      "pname": "nodejs_26",
-      "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-      "rev_count": 1132319,
-      "rev_date": "2026-11-29T00:24:59Z",
-      "scrape_date": "2026-11-30T06:54:37.889698Z",
-      "stabilities": [
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "26.13.1",
-      "outputs_to_install": [
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/j5wwpv95xcv7w2j8hff804nrqs33gx5r-nodejs-26.13.1"
-      },
-      "system": "x86_64-linux",
-      "group": "node",
-      "priority": 5
-    },
-    {
       "attr_path": "uv",
       "broken": false,
       "derivation": "/nix/store/vv06w92k5cp9057n1971x8b74z08wz9a-uv-0.13.10.drv",
@@ -1377,6 +1290,93 @@
       },
       "system": "x86_64-linux",
       "group": "uv",
+      "priority": 5
+    },
+    {
+      "attr_path": "nodejs_26",
+      "broken": false,
+      "derivation": "/nix/store/x774bqrrh2x5s0v132q843j4zj1knqpc-nodejs-26.14.0.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "nodejs-26.14.0",
+      "pname": "nodejs_26",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T05:47:50.112334Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "26.14.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/y5mahjvpklq6f4xz0rwp473mc7jdsvvk-nodejs-26.14.0"
+      },
+      "system": "aarch64-darwin",
+      "group": "node",
+      "priority": 5
+    },
+    {
+      "attr_path": "nodejs_26",
+      "broken": false,
+      "derivation": "/nix/store/50m4zfmg00519fygxy6q7prgdia2vg4f-nodejs-26.14.0.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "nodejs-26.14.0",
+      "pname": "nodejs_26",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T06:15:07.481513Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "26.14.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/iy6cr69szc72p5v4xh211h3ix40zmib9-nodejs-26.14.0"
+      },
+      "system": "aarch64-linux",
+      "group": "node",
+      "priority": 5
+    },
+    {
+      "attr_path": "nodejs_26",
+      "broken": false,
+      "derivation": "/nix/store/dgxp7x5w2q0dkzyl2six5kvm0y7wwbim-nodejs-26.14.0.drv",
+      "description": "Event-driven I/O framework for the V8 JavaScript engine",
+      "install_id": "nodejs",
+      "license": "MIT",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "name": "nodejs-26.14.0",
+      "pname": "nodejs_26",
+      "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+      "rev_count": 1133805,
+      "rev_date": "2026-12-01T01:18:00Z",
+      "scrape_date": "2026-12-03T06:43:40.265263Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "26.14.0",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/033czn1118y9p607y3fhvpmzyp0w0rm4-nodejs-26.14.0"
+      },
+      "system": "x86_64-linux",
+      "group": "node",
       "priority": 5
     }
   ]

@@ -29,7 +29,9 @@ pin their build and runtime images in the [Dockerfile](../Dockerfile).
   directly.
 - Node 26 is the build and test runtime. The SDK's consumer floor is
   `engines.node` in the root npm manifest. The Go and TypeScript integrations
-  pin the same Invariant Protocol Git revision.
+  pin the same Invariant Protocol Git revision. The version check compares
+  lock metadata, and `make audit` asks Go to resolve the full TypeScript
+  commit and compares the selected module version.
 
 ## Update and verify
 
