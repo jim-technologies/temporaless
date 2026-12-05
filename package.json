@@ -1,6 +1,6 @@
 {
   "name": "@jim-technologies/temporaless",
-  "version": "0.12.4",
+  "version": "0.13.0",
   "private": true,
   "description": "TypeScript SDK for Temporaless protobuf, ConnectRPC, and Invariant Protocol projections.",
   "license": "Apache-2.0",
@@ -54,7 +54,7 @@
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@connectrpc/connect": "^2.3.0",
-    "@jim-technologies/invariant-protocol": "git+https://github.com/jim-technologies/invariantprotocol.git#0d4e9ff8000b7ea47048e033ef1129780d3add4a"
+    "@jim-technologies/invariant-protocol": "git+https://github.com/jim-technologies/invariantprotocol.git#59d2a5dceb326df19a9a13d624ff8638e8e238da"
   },
   "peerDependencies": {
     "@connectrpc/connect-node": ">=2.1.2",
@@ -75,7 +75,7 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "github:jim-technologies/invariantprotocol#0d4e9ff8000b7ea47048e033ef1129780d3add4a": true,
+    "github:jim-technologies/invariantprotocol#59d2a5dceb326df19a9a13d624ff8638e8e238da": true,
     "protobufjs": false
   }
 }

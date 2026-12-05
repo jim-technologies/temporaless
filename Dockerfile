@@ -8,8 +8,9 @@
 #
 # `docker build --target console .` builds the optional read-only console
 # (cmd/temporaless-console) instead: Node builds its UI, Go embeds it, and the
-# distroless runtime carries only the binary, CA certificates, and the
-# libffi/libgcc runtime OpenDAL's purego binding loads. At start OpenDAL
+# distroless runtime carries the binary, CA certificates, and the
+# libffi/libgcc runtime OpenDAL's purego binding loads. The console has no
+# runtime dependency on OpenSSL. At start OpenDAL
 # unpacks one native library per storage service into TMPDIR and the console
 # removes them once its stores are open, so /tmp must be writable and allow
 # execution (an in-memory emptyDir when the root filesystem is read-only;
@@ -25,7 +26,7 @@
 ARG NODE_IMAGE="node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389"
 ARG GO_IMAGE="golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28"
 ARG DEBIAN_IMAGE="debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
-ARG DISTROLESS_IMAGE="gcr.io/distroless/base-debian13@sha256:1eb7e763df3f75a0d0eab87368f04e1bc61ce268caf3f2cbae765fa8fd4fd3e8"
+ARG DISTROLESS_IMAGE="gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5"
 ARG PYTHON_IMAGE="python:3.14.10-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
 ARG UV_IMAGE="ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f"
 
@@ -124,9 +125,14 @@ LABEL org.opencontainers.image.base.name="${PYTHON_IMAGE}" \
 ENV PATH="/app/core/py/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
+# Apply the current Debian fixes to packages inherited from the pinned base.
+# The builder prepares the locked venv. The runtime needs no system installer.
 RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libssl3t64 libzstd1 openssl openssl-provider-legacy \
     && apt-get install -y --no-install-recommends ca-certificates libstdc++6 \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip --disable-pip-version-check uninstall --yes pip \
+    && python -c 'import ensurepip, pathlib, shutil; shutil.rmtree(pathlib.Path(ensurepip.__file__).parent)' \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 # Application code and the virtual environment stay root-owned and read-only
 # to the unprivileged runtime user. Writable state belongs on an explicit

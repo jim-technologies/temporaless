@@ -1,6 +1,6 @@
 [project]
 name = "temporaless"
-version = "0.12.4"
+version = "0.13.0"
 description = "Storage-first serverless workflow replay for protobuf activities."
 readme = "README.md"
 license = "Apache-2.0"
@@ -75,8 +75,8 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "protoc-gen-connectrpc @ git+https://github.com/connectrpc/connect-py.git@fc2b44879d2ab9348f6995d5e362c22fb6440900#subdirectory=protoc-gen-connectrpc",
     "ruff>=0.17.6",
-    "temporaless-connectworkflow==0.12.4",
-    "temporaless-indexstore==0.12.4",
+    "temporaless-connectworkflow==0.13.0",
+    "temporaless-indexstore==0.13.0",
     "ty>=1.1.0",
     "types-protobuf>=7.35.1.20261122",
     "uvicorn>=0.51.0",

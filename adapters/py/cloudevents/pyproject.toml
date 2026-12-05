@@ -1,6 +1,6 @@
 [project]
 name = "temporaless-cloudevents"
-version = "0.12.4"
+version = "0.13.0"
 description = "CloudEvents observations for Temporaless ConnectRPC record mutations."
 readme = "README.md"
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ classifiers = ["Private :: Do Not Upload"]
 dependencies = [
     "cloudevents>=2.2.0,<3",
     "connectrpc>=0.13.0",
-    "temporaless==0.12.4",
+    "temporaless==0.13.0",
 ]
 
 [project.urls]

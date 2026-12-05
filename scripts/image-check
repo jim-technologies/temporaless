@@ -13,7 +13,8 @@ set -eu
 # 2. Smoke it the way docs/console.md deploys it: uid 65532, read-only root
 #    filesystem, all capabilities dropped, no-new-privileges, a 64 MB
 #    exec-capable tmpfs at /tmp, configuration and credentials mounted
-#    read-only. A `-check` run without a network opens the store and exits;
+#    read-only. A `-check` run without a network opens filesystem and S3
+#    operators and exits;
 #    a serving run must answer GET /healthz and GET /readyz, serve one
 #    authenticated RunInspectionService call, refuse an unauthenticated one,
 #    and exit 0 on SIGTERM.
@@ -73,6 +74,8 @@ mkdir "$work/etc" "$work/records"
 token="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 printf '%s\n' "$token" >"$work/etc/token"
 od -An -N48 -tx1 /dev/urandom | tr -d ' \n' >"$work/etc/page-token-key"
+printf '%s\n' image-check >"$work/etc/s3-access-key-id"
+od -An -N24 -tx1 /dev/urandom | tr -d ' \n' >"$work/etc/s3-secret-access-key"
 cat >"$work/etc/console.yaml" <<'YAML'
 listen: 0.0.0.0:8080
 pageTokenKeyFile: /etc/temporaless-console/page-token-key
@@ -82,8 +85,17 @@ stores:
     displayName: Image check
     namespaces: [default]
     filesystem: {root: /records}
+  - id: image-check-s3
+    displayName: Image check S3
+    namespaces: [default]
+    s3:
+      bucket: image-check
+      region: us-east-1
+      endpoint: https://127.0.0.1:1
+      accessKeyIdFile: /etc/temporaless-console/s3-access-key-id
+      secretAccessKeyFile: /etc/temporaless-console/s3-secret-access-key
 YAML
-chmod 0444 "$work/etc/token" "$work/etc/page-token-key" "$work/etc/console.yaml"
+chmod 0444 "$work/etc/"*
 chmod 0555 "$work/etc" "$work/records"
 
 set -- \
@@ -149,7 +161,9 @@ for path, token, expected in checks:
     if status != expected:
         sys.exit(f"{label}: HTTP {status}, want {expected}: {body[:200]!r}")
     if token is not None:
-        json.loads(body)
+        advertised = {store["store"] for store in json.loads(body)["stores"]}
+        if advertised != {"image-check", "image-check-s3"}:
+            sys.exit(f"{label}: expected filesystem and S3 stores, got {advertised}")
     print(f"{label}: HTTP {status}")
 PY
 docker stop --time 15 "$container" >/dev/null

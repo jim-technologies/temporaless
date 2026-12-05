@@ -11,7 +11,7 @@ require (
 	github.com/cloudevents/sdk-go/v2 v2.16.2
 	github.com/ebitengine/purego v0.11.3
 	github.com/google/uuid v1.6.0
-	github.com/jim-technologies/invariantprotocol v0.17.2-0.20261204042214-0d4e9ff8000b
+	github.com/jim-technologies/invariantprotocol v0.18.0
 	github.com/jupiterrider/ffi v0.8.0
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/robfig/cron/v3 v3.0.1

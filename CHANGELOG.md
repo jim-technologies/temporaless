@@ -2,7 +2,8 @@
 
 All notable changes to Temporaless are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project aims to follow [Semantic Versioning](https://semver.org/) once it ships a tagged release.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and [Semantic Versioning](https://semver.org/).
 
 The framework is **pre-1.0** — wire-format changes will be called out clearly when they happen, and there's no backwards-compatibility commitment until v1.0.0.
 
@@ -13,34 +14,45 @@ lockstep policy.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-04
+
 ### Added
 
-- Authorized, read-only run summary observation through native Connect,
-  gRPC and MCP Streamable HTTP.
+- Observe an authorized run through native Connect, gRPC, and MCP
+  Streamable HTTP. The observation returns the current summary and checks
+  for updates every 3 seconds within a 15-second window.
+- Run inspection identifies incomplete pending evidence when record limits
+  truncate the response.
 
 ### Changed
 
-- Refresh Go, Python, TypeScript, and Rust dependencies and build tools.
-  Python ConnectRPC 0.13 uses regenerated unary service bindings.
-- Python scheduling uses croniter 7. Expressions with stepped field maxima
-  can fire at different times, and some malformed expressions are now rejected.
-  Review the [upstream schedule migration notes](https://github.com/pallets-eco/croniter/blob/7.0.0/CHANGELOG.rst#upgrading-to-70)
-  before reusing those schedules.
-- The console uses the dashboard package's record grid for column sizing
-  and full-value tooltips. Its vendored protobuf contracts are byte-for-byte
-  identical to the previous pin.
-- The experimental Rust SDK uses the registry release of OpenDAL 0.59.
-  Consumers constructing an `OpenDALStore` supply an OpenDAL 0.59 `Operator`.
+- Install the Go and TypeScript projections against InvariantProtocol
+  v0.18.0. Both consumers resolve to the same Git commit.
+- Refresh the framework toolchains and dependencies, including Node.js
+  26.14.0 and Go 1.27.4. Rebuild the Python unary bindings for ConnectRPC
+  0.13.0.
+- Use croniter 7 for Python schedules. Stepped field maxima can fire at
+  different times, and the parser rejects some expressions previously
+  accepted. Review the [upstream migration notes](https://github.com/pallets-eco/croniter/blob/7.0.0/CHANGELOG.rst#upgrading-to-70)
+  before reusing affected expressions.
+- Construct the experimental Rust `OpenDALStore` with an OpenDAL 0.59
+  `Operator`.
+- Use the dashboard record grid for column sizing and full-value tooltips.
+- Clarify Git installs, SDK capability boundaries, deployment, and recovery
+  guidance.
 
 ### Security
 
 - Harden console JWT key selection, key refresh, and loopback browser origins.
-- Correct OpenDAL's native result buffers for filesystem and object-store
-  listing metadata. Import the Go binding from Temporaless when constructing
-  the operator, and use Apache's existing filesystem or S3 scheme.
+- Correct the native OpenDAL result buffers for filesystem and object-store
+  listing metadata. Go consumers constructing an operator now import the
+  [patched binding in this repository](third_party/opendal-go/README.md) and
+  can continue using Apache's filesystem and S3 scheme packages.
 - Update gRPC-Go to 1.85.0, Rust `rustix` to 1.1.6, and the console's
-  transitive DOMPurify to a patched version. The console image builds with
-  Go 1.27.4.
+  transitive DOMPurify to a patched version. Use the nonroot distroless
+  console runtime without its unused OpenSSL libraries.
+- Apply Debian OpenSSL and zstd fixes in the Python runtime image and
+  remove its unused pip and ensurepip installers.
 
 ## [0.12.4] - 2026-11-10
 

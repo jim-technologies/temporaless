@@ -483,7 +483,7 @@ wheels = [
 
 [[package]]
 name = "temporaless"
-version = "0.12.4"
+version = "0.13.0"
 source = { editable = "../../../core/py" }
 dependencies = [
     { name = "bufbuild-protovalidate-protocolbuffers-pyi" },
@@ -523,7 +523,7 @@ dev = [
 
 [[package]]
 name = "temporaless-temporalcompat"
-version = "0.12.4"
+version = "0.13.0"
 source = { editable = "." }
 dependencies = [
     { name = "temporaless" },
