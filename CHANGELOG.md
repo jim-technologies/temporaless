@@ -16,6 +16,8 @@ lockstep policy.
 
 - Update the locked Rust serde_json dependency to 1.0.157.
 
+- Remove the Git-history credential scan from the dependency and Git-install audit.
+
 ## [0.13.0] - 2026-12-04
 
 ### Added

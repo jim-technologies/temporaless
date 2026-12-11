@@ -36,7 +36,7 @@ help-all: ## Every target with its description
 validate: ## the gate — full cross-language checks, exactly what CI runs
 	scripts/validate
 
-audit: ## network-dependent supply-chain audits (vulns, secrets, Git installability)
+audit: ## network-dependent supply-chain audits (vulnerabilities and Git installability)
 	scripts/audit
 
 version-check: ## verify every SDK and adapter uses the root VERSION
