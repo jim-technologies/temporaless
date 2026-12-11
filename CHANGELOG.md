@@ -14,6 +14,8 @@ lockstep policy.
 
 ## [Unreleased]
 
+- Update the locked Rust serde_json dependency to 1.0.157.
+
 ## [0.13.0] - 2026-12-04
 
 ### Added
