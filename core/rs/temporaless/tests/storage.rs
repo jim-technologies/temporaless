@@ -459,3 +459,104 @@ async fn claim_create_only_semantics() {
     );
     assert!(store.try_create_claim(&claim).await.unwrap()); // can re-create after delete
 }
+
+#[test]
+fn proto_timestamp_preserves_pre_epoch_times() {
+    let epoch = SystemTime::UNIX_EPOCH;
+    for (instant, seconds, nanos) in [
+        (epoch - Duration::from_secs(2), -2, 0),
+        (epoch - Duration::from_millis(500), -1, 500_000_000),
+        (epoch, 0, 0),
+        (epoch + Duration::from_millis(500), 0, 500_000_000),
+    ] {
+        assert_eq!(
+            proto_timestamp(instant),
+            prost_types::Timestamp { seconds, nanos }
+        );
+    }
+}
+
+#[tokio::test]
+async fn sweep_respects_fractional_pre_epoch_cutoff_and_keeps_corrupt_runs() {
+    let (_tmp, store) = new_store();
+    let key = WorkflowKey::new("test_sweep", "r1");
+    let mut run = mk_workflow_record("test_sweep", "r1", v1::WorkflowStatus::Completed);
+    let epoch = SystemTime::UNIX_EPOCH;
+    run.completed_at = Some(prost_types::Timestamp {
+        seconds: -1,
+        nanos: 500_000_000,
+    });
+    store.put_workflow(&run).await.unwrap();
+    assert_eq!(
+        store
+            .sweep("", epoch, Duration::from_millis(750))
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        store
+            .sweep("", epoch, Duration::from_millis(500))
+            .await
+            .unwrap(),
+        1
+    );
+    for (seconds, nanos) in [(i64::MIN, 0), (-62_135_596_801, 0), (-1, -1)] {
+        run.completed_at = Some(prost_types::Timestamp { seconds, nanos });
+        store.put_workflow(&run).await.unwrap();
+        assert!(matches!(
+            store.sweep("", epoch, Duration::from_secs(1)).await,
+            Err(StoreError::CorruptRecord(_))
+        ));
+        assert_eq!(store.get_workflow(&key).await.unwrap(), Some(run.clone()));
+    }
+}
+
+#[tokio::test]
+async fn due_timers_respects_fractional_pre_epoch_wake_and_rejects_corrupt_times() {
+    let (_tmp, store) = new_store();
+    store
+        .put_workflow(&mk_workflow_record(
+            "test_timer",
+            "r1",
+            v1::WorkflowStatus::InProgress,
+        ))
+        .await
+        .unwrap();
+    let mut timer = v1::TimerRecord {
+        schema_version: v1::RecordSchemaVersion::Timer as i32,
+        key: Some(TimerKey::new("test_timer", "r1", "t1").to_proto()),
+        timer_kind: v1::TimerKind::Sleep as i32,
+        status: v1::TimerStatus::Scheduled as i32,
+        fire_at: Some(prost_types::Timestamp {
+            seconds: -1,
+            nanos: 500_000_000,
+        }),
+        ..Default::default()
+    };
+    store.put_timer(&timer).await.unwrap();
+    let epoch = SystemTime::UNIX_EPOCH;
+    assert!(
+        store
+            .due_timers("", epoch - Duration::from_millis(750))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        store
+            .due_timers("", epoch - Duration::from_millis(500))
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    for (seconds, nanos) in [(253_402_300_800, 0), (0, 1_000_000_000)] {
+        timer.fire_at = Some(prost_types::Timestamp { seconds, nanos });
+        store.put_timer(&timer).await.unwrap();
+        assert!(matches!(
+            store.due_timers("", epoch).await,
+            Err(StoreError::CorruptRecord(_))
+        ));
+    }
+}
