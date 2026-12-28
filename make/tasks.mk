@@ -1,5 +1,6 @@
 .PHONY: audit version-check version-set public-surface \
         fmt-go fmt-proto fmt-py fmt-rs fmt-check vet lint \
+        lint-proto lint-go lint-py lint-ts lint-rs \
         test-go test-ts test-py test-rs build-console image-check ts-check tidy-check
 
 audit: ## Network-dependent supply-chain audits (vulns, secrets, Git installability)
@@ -34,8 +35,22 @@ fmt-check: ## Fail if any Go source is not gofmt-clean
 vet: ## Run go vet across all packages
 	$(GO) vet $(GO_PKGS)
 
-lint: ## Run golangci-lint (config in .golangci.yml)
-	$(GOLANGCI_LINT) run $(GO_PKGS)
+lint-proto: ## Lint protobuf definitions with buf
+	scripts/lint proto
+
+lint-go: ## Run Go static linters (golangci-lint and go vet)
+	GO="$(GO)" GO_PKGS="$(GO_PKGS)" GOLANGCI_LINT="$(GOLANGCI_LINT)" scripts/lint go
+
+lint-py: ## Run Python static linter (ruff) across all uv projects
+	scripts/lint py
+
+lint-ts: ## Run TypeScript static checks (SDK and console UI)
+	scripts/lint ts
+
+lint-rs: ## Run Rust clippy across the workspace (when cargo is installed)
+	scripts/lint rs
+
+lint: lint-proto lint-go lint-py lint-ts lint-rs ## Run offline static linters across Go, Python, TypeScript, Rust, and Protobuf
 
 test-go: ## Run go test with the race detector (GO_PKGS narrows packages)
 	scripts/test go

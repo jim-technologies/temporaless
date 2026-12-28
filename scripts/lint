@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+# Offline static linters across every language (MAKEFILE-CONTRACT.md). With no
+# argument every language runs; `proto`, `go`, `py`, `ts`, and `rs` select
+# languages (the lint-<lang> sub-verbs).
+#
+# usage: scripts/lint [proto|go|py|ts|rs]...
+# GO_PKGS narrows the Go packages, e.g. `make lint-go GO_PKGS=./core/go/...`.
+
+cd "$(dirname "$0")/.."
+
+lint_proto() {
+  buf lint
+  buf lint adapters/py/dagstercompat/tests/proto
+  buf lint adapters/go/console/proto
+}
+
+lint_go() {
+  if [ -n "${GOLANGCI_LINT:-}" ]; then
+    # Allow Make callers to override GOLANGCI_LINT (e.g. local binary or `go run ...`).
+    # shellcheck disable=SC2086
+    $GOLANGCI_LINT run ${GO_PKGS:-./...}
+  else
+    # shellcheck disable=SC2086
+    "${GO:-go}" run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ${GO_PKGS:-./...}
+  fi
+  # shellcheck disable=SC2086
+  "${GO:-go}" vet ${GO_PKGS:-./...}
+}
+
+lint_py() {
+  while read -r project paths <&3; do
+    case "$project" in '' | '#'*) continue ;; esac
+    if [ -d "$project/.venv" ]; then
+      # shellcheck disable=SC2086
+      uv run --project "$project" --locked --no-sync ruff check $paths
+    else
+      # shellcheck disable=SC2086
+      uv run --project "$project" --locked --offline ruff check $paths
+    fi
+  done 3<scripts/python-projects
+}
+
+lint_ts() {
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "Skipping TypeScript lint; npm is not on PATH (enter the Flox env)." >&2
+    return 0
+  fi
+  if [ ! -x node_modules/.bin/tsc ]; then
+    npm ci
+  fi
+  ./node_modules/.bin/tsc -p core/ts/tsconfig.json --noEmit
+  if [ ! -x cmd/temporaless-console/ui/node_modules/.bin/tsc ]; then
+    (cd cmd/temporaless-console/ui && npm ci)
+  fi
+  (cd cmd/temporaless-console/ui && ./node_modules/.bin/tsc --noEmit)
+}
+
+lint_rs() {
+  if command -v cargo >/dev/null 2>&1; then
+    cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+  else
+    echo "Skipping Rust lint; cargo is not on PATH (enter the Flox env)." >&2
+  fi
+}
+
+[ "$#" -gt 0 ] || set -- proto go py ts rs
+for language in "$@"; do
+  case "$language" in
+    proto) lint_proto ;;
+    go) lint_go ;;
+    py) lint_py ;;
+    ts) lint_ts ;;
+    rs) lint_rs ;;
+    *)
+      echo "usage: scripts/lint [proto|go|py|ts|rs]..." >&2
+      exit 2
+      ;;
+  esac
+done
