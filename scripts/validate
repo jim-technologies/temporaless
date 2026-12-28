@@ -163,7 +163,12 @@ while read -r project paths <&3; do
   uv run --project "$project" ruff check $paths
   case "$project" in
     core/py)
-      uv run --project core/py ty check core/py/src/temporaless core/py/benchmarks examples/py scripts/check_buf_breaking.py scripts/check_versions.py scripts/set_version.py --exclude='**/temporaless/v1/**' --exclude='**/buf/**'
+      # Match the import roots used by python -m benchmarks and the version scripts.
+      uv run --project core/py ty check \
+        core/py/src/temporaless core/py/benchmarks examples/py \
+        scripts/check_buf_breaking.py scripts/check_versions.py scripts/set_version.py \
+        --extra-search-path core/py --extra-search-path scripts \
+        --exclude='**/temporaless/v1/**' --exclude='**/buf/**'
       ;;
     adapters/py/dagstercompat)
       uv run --project adapters/py/dagstercompat ty check adapters/py/dagstercompat/tests/test_process_boundary.py --extra-search-path adapters/py/dagstercompat/tests/gen
