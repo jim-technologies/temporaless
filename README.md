@@ -68,6 +68,6 @@ flox activate -- make validate
 
 CI runs the same gate. Use `make generate` after protobuf changes and
 `make audit` for dependency and Git-install checks. See the
-[contributor instructions](AGENTS.md) and [Makefile contract](MAKEFILE-CONTRACT.md).
+[contributor instructions](AGENTS.md) and [Makefile contract](docs/MAKEFILE-CONTRACT.md).
 
 [Apache-2.0](LICENSE)

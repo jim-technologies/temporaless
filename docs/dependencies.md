@@ -47,4 +47,4 @@ pin their build and runtime images in the [Dockerfile](../Dockerfile).
 
 One repository `VERSION` and one `vX.Y.Z` Git tag cover every SDK and adapter.
 Use `make version-set VERSION=X.Y.Z` to update release metadata together.
-Follow the [Makefile contract](../MAKEFILE-CONTRACT.md) for tag guards.
+Follow the [Makefile contract](MAKEFILE-CONTRACT.md) for tag guards.
