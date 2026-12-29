@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-# Produce the artifacts locally from the tree as committed
-# (MAKEFILE-CONTRACT.md `make build`): the console UI and the binary that
+# Produce the artifacts locally from the tree as committed (`make build`):
+# the console UI and the binary that embeds it, every Go package, the
 # embeds it, every Go package, the TypeScript dist, and the Rust workspace.
 # Python ships as source (Git-only distribution) and has nothing to build.
 

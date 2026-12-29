@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Rewrite formatting in place (MAKEFILE-CONTRACT.md `make fmt`). With no
+# Rewrite formatting in place (`make fmt`). With no
 # argument every language is formatted; `go`, `proto`, `py` and `rs` select
 # languages (the fmt-<lang> sub-verbs). `make validate` checks the same
 # formatting and never rewrites it.

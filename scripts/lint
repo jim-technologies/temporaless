@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Offline static linters across every language (MAKEFILE-CONTRACT.md). With no
+# Offline static linters across every language (`make lint`). With no
 # argument every language runs; `proto`, `go`, `py`, `ts`, and `rs` select
 # languages (the lint-<lang> sub-verbs).
 #

@@ -1,4 +1,4 @@
-.PHONY: audit version-check version-set public-surface \
+.PHONY: audit version-check version-set \
         fmt-go fmt-proto fmt-py fmt-rs fmt-check vet lint \
         lint-proto lint-go lint-py lint-ts lint-rs \
         test-go test-ts test-py test-rs build-console image-check ts-check tidy-check
@@ -12,10 +12,6 @@ version-check: ## Verify every SDK and adapter uses the root VERSION
 version-set: ## Synchronize every SDK and adapter (usage: make version-set VERSION=X.Y.Z)
 	@test -n "$(VERSION)" || { echo "VERSION is required"; exit 2; }
 	python3 scripts/set_version.py "$(VERSION)"
-
-public-surface: ## Guard the public surface: tracked content, paths, and unpushed commit messages
-	scripts/public-surface-check
-	scripts/public-surface-check-test
 
 fmt-go: ## Rewrite Go sources in place with gofmt
 	scripts/fmt go

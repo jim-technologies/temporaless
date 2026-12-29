@@ -1,7 +1,6 @@
 # Development conventions
 
-Use [AGENTS.md](AGENTS.md) for repository rules and the
-[Makefile contract](MAKEFILE-CONTRACT.md) for shared commands.
+Use [AGENTS.md](../AGENTS.md) for repository rules and `make help` for shared commands.
 
 | Concern | Source of truth |
 | --- | --- |

@@ -5,7 +5,7 @@
 | Replay, workflow handlers, or options | [Protobuf contracts](api/temporaless/v1/), [architecture](docs/architecture.md) |
 | Storage, clients, or operator views | [Storage RPC](docs/storage-rpc.md), [adapter contract](docs/adapter-contract.md), [SDKs](docs/sdks.md) |
 | Claims, timers, or recovery | [Claims](docs/claims.md), [hard cases](docs/hard-cases.md), [fenced execution](docs/fenced-execution.md) |
-| Dependencies, validation, or release | [Conventions](docs/CONVENTIONS.md), [Makefile contract](docs/MAKEFILE-CONTRACT.md) |
+| Dependencies, validation, or release | [Conventions](docs/CONVENTIONS.md) |
 
 ## Layers
 

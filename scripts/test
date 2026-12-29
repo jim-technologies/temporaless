@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# The full offline suite (MAKEFILE-CONTRACT.md `make test`). With no argument
+# The full offline suite (`make test`). With no argument
 # every language runs; `go`, `ts`, `py` and `rs` select languages (the
 # test-<lang> sub-verbs). Hermetic: OpenDAL fs over temporary directories,
 # locked uv environments, no service started by hand.
