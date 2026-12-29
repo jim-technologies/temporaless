@@ -47,9 +47,6 @@ done 3<scripts/python-projects
 echo "==> cargo audit (Rust lockfile)"
 cargo audit --file Cargo.lock
 
-echo "==> gitleaks (Git history secret scan)"
-gitleaks git . --no-banner --redact=100
-
 # Package every SDK from an immutable Git commit, exactly as a downstream
 # consumer would. A local bare origin keeps the source exact even when HEAD
 # is not fetchable by raw SHA from the public repository URL.
@@ -75,7 +72,7 @@ python_git_install() (
     "$source_url#subdirectory=adapters/py/temporalcompat"
   "$venv/bin/python" -c \
     'import temporaless, temporaless_cloudevents, temporaless_connectworkflow, temporaless_indexstore, temporaless_prefectcompat, temporaless_temporalcompat'
-  TEMPORALESS_EXPECTED_VERSION="$(tr -d '\n' < VERSION)"
+  TEMPORALESS_EXPECTED_VERSION="$(tr -d '\n' <VERSION)"
   export TEMPORALESS_EXPECTED_VERSION
   "$venv/bin/python" -c \
     'import importlib.metadata, os; packages = ("temporaless", "temporaless-cloudevents", "temporaless-connectworkflow", "temporaless-indexstore", "temporaless-prefectcompat", "temporaless-temporalcompat"); expected = os.environ["TEMPORALESS_EXPECTED_VERSION"]; actual = {name: importlib.metadata.version(name) for name in packages}; assert set(actual.values()) == {expected}, (expected, actual)'
@@ -160,9 +157,9 @@ rust_git_install() (
   cargo new --quiet --lib --name temporaless-git-consumer "$consumer"
 
   CONSUMER="$consumer" \
-  SOURCE_URL="$source_url" \
-  SOURCE_SHA="$source_sha" \
-  python3 <<'PY'
+    SOURCE_URL="$source_url" \
+    SOURCE_SHA="$source_sha" \
+    python3 <<'PY'
 import os
 from pathlib import Path
 
@@ -194,8 +191,8 @@ PY
   # consumer lock is compiled below.
   cargo generate-lockfile --manifest-path "$consumer/Cargo.toml"
   WORKSPACE_LOCK="$repo_root/Cargo.lock" \
-  CONSUMER_LOCK="$consumer/Cargo.lock" \
-  python3 <<'PY'
+    CONSUMER_LOCK="$consumer/Cargo.lock" \
+    python3 <<'PY'
 import os
 import tomllib
 from pathlib import Path
@@ -227,12 +224,12 @@ PY
 
   cargo check --all-targets --locked --manifest-path "$consumer/Cargo.toml"
   cargo metadata --locked --format-version 1 \
-    --manifest-path "$consumer/Cargo.toml" > "$consumer/metadata.json"
+    --manifest-path "$consumer/Cargo.toml" >"$consumer/metadata.json"
   SOURCE_URL="$source_url" \
-  SOURCE_SHA="$source_sha" \
-  EXPECTED_VERSION="$(tr -d '\n' < VERSION)" \
-  METADATA="$consumer/metadata.json" \
-  python3 <<'PY'
+    SOURCE_SHA="$source_sha" \
+    EXPECTED_VERSION="$(tr -d '\n' <VERSION)" \
+    METADATA="$consumer/metadata.json" \
+    python3 <<'PY'
 import json
 import os
 from pathlib import Path

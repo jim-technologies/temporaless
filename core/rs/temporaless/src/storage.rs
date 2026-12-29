@@ -1047,7 +1047,7 @@ impl Store for OpenDALStore {
         let mut deleted = 0u32;
         for record in completed {
             let completed_at = match &record.completed_at {
-                Some(ts) => system_time_from_proto(ts),
+                Some(ts) => system_time_from_proto("workflow completed_at", ts)?,
                 None => continue,
             };
             if completed_at > cutoff {
@@ -1100,7 +1100,7 @@ impl Store for OpenDALStore {
             let timers = self.list_timers(&key, v1::TimerStatus::Scheduled).await?;
             for timer in timers {
                 if let Some(ts) = &timer.fire_at {
-                    if system_time_from_proto(ts) > now {
+                    if system_time_from_proto("timer fire_at", ts)? > now {
                         continue;
                     }
                     let tk = timer_record_key(&timer)?;
@@ -1184,21 +1184,60 @@ fn claim_key_from_proto(k: &v1::ClaimKey) -> ClaimKey {
     }
 }
 
-fn system_time_from_proto(ts: &prost_types::Timestamp) -> SystemTime {
-    if ts.seconds >= 0 {
-        UNIX_EPOCH + Duration::new(ts.seconds as u64, ts.nanos.max(0) as u32)
-    } else {
-        UNIX_EPOCH - Duration::new((-ts.seconds) as u64, 0)
+/// Seconds of 0001-01-01T00:00:00Z and 9999-12-31T23:59:59Z, the range
+/// `google.protobuf.Timestamp` allows (Go's `CheckValid`).
+const MIN_TIMESTAMP_SECONDS: i64 = -62_135_596_800;
+const MAX_TIMESTAMP_SECONDS: i64 = 253_402_300_799;
+
+/// Whether `timestamp` is inside the protobuf range with normalized nanos.
+fn timestamp_is_valid(timestamp: &prost_types::Timestamp) -> bool {
+    (MIN_TIMESTAMP_SECONDS..=MAX_TIMESTAMP_SECONDS).contains(&timestamp.seconds)
+        && (0..1_000_000_000).contains(&timestamp.nanos)
+}
+
+fn system_time_from_proto(
+    name: &str,
+    ts: &prost_types::Timestamp,
+) -> Result<SystemTime, StoreError> {
+    if !timestamp_is_valid(ts) {
+        return Err(StoreError::CorruptRecord(format!(
+            "{name} is not a valid protobuf timestamp"
+        )));
     }
+    let nanos = Duration::from_nanos(ts.nanos as u64);
+    let base = if ts.seconds >= 0 {
+        UNIX_EPOCH.checked_add(Duration::from_secs(ts.seconds as u64))
+    } else {
+        UNIX_EPOCH.checked_sub(Duration::from_secs(ts.seconds.unsigned_abs()))
+    };
+    base.and_then(|t| t.checked_add(nanos))
+        .ok_or_else(|| StoreError::CorruptRecord(format!("{name} is outside SystemTime range")))
 }
 
 /// Helper: build a `prost_types::Timestamp` from a `SystemTime`. Exposed so
 /// tests and benchmarks can construct records without depending on prost
 /// directly.
 pub fn proto_timestamp(t: SystemTime) -> prost_types::Timestamp {
-    let d = t.duration_since(UNIX_EPOCH).unwrap_or_default();
-    prost_types::Timestamp {
-        seconds: d.as_secs() as i64,
-        nanos: d.subsec_nanos() as i32,
+    match t.duration_since(UNIX_EPOCH) {
+        Ok(d) => prost_types::Timestamp {
+            seconds: d.as_secs().min(i64::MAX as u64) as i64,
+            nanos: d.subsec_nanos() as i32,
+        },
+        Err(err) => {
+            let d = err.duration();
+            let secs = d.as_secs().min(i64::MAX as u64) as i64;
+            let nanos = d.subsec_nanos() as i32;
+            if nanos == 0 {
+                prost_types::Timestamp {
+                    seconds: -secs,
+                    nanos: 0,
+                }
+            } else {
+                prost_types::Timestamp {
+                    seconds: -secs - 1,
+                    nanos: 1_000_000_000 - nanos,
+                }
+            }
+        }
     }
 }

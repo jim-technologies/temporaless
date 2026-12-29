@@ -459,13 +459,20 @@ async def test_cancellation_during_claim_create_waits_for_and_releases_acquisiti
             body,
         )
     )
-    await asyncio.wait_for(claim_created.wait(), timeout=1)
-    assert await blocking_store.get_claim(_claim_key(options)) is not None
+    try:
+        await asyncio.wait_for(claim_created.wait(), timeout=1)
+        assert await blocking_store.get_claim(_claim_key(options)) is not None
 
-    task.cancel()
-    allow_create_to_return.set()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+        task.cancel()
+        allow_create_to_return.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    finally:
+        # A failed wait or assertion must also unblock shielded claim work.
+        allow_create_to_return.set()
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
     assert body_entries == 0
     assert await blocking_store.get_claim(_claim_key(options)) is None
@@ -503,14 +510,21 @@ async def test_repeated_cancellation_waits_for_claim_cleanup(tmp_path) -> None:
             body,
         )
     )
-    await asyncio.wait_for(delete_started.wait(), timeout=1)
-    task.cancel()
-    await asyncio.sleep(0)
-    task.cancel()
-    await asyncio.sleep(0)
-    allow_delete.set()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+    try:
+        await asyncio.wait_for(delete_started.wait(), timeout=1)
+        task.cancel()
+        await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        allow_delete.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    finally:
+        # A failed wait or assertion must also unblock shielded claim work.
+        allow_delete.set()
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
     assert await blocking_store.get_claim(_claim_key(options)) is None
     completed = await blocking_store.get_workflow(

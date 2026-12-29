@@ -77,8 +77,8 @@ Use this checklist with the [deployment guide](deployment.md) and
 - [ ] **Graceful shutdown on SIGTERM.** Set `/readyz` to fail first, wait the platform's grace window (typically 30s) for in-flight RPCs to finish, then exit.
 - [ ] **Structured JSON logs.** One line per RPC outcome with code + elapsed + correlation_id. Forwarded to your aggregator (Loki / Datadog / CloudWatch). The framework does not configure a logger — wire one in your entrypoint.
 - [ ] **Correlation ID per request.** The outer auth middleware is a natural
-  place to generate/read it (`x-correlation-id` header). Carry it through inner
-  logs via a `ContextVar`.
+  place to generate/read `Request-Id` and W3C `traceparent` headers. Carry them
+  through inner logs via a `ContextVar`.
 
 ## Workflow service (your trigger surface)
 

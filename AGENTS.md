@@ -41,6 +41,19 @@
 - CloudEvents and query indexes derive from authoritative records.
   Keep catalog and warehouse policy at the application boundary.
 
+## Wire & Protocol Standards
+
+- Follow RFC 6648: use unprefixed custom HTTP headers (such as `Request-Id`)
+  and do not introduce new `X-` custom header names.
+- Propagate W3C Trace Context (`traceparent` and `tracestate`) across RPC and
+  activity boundaries for distributed tracing.
+- Emit event notifications using CNCF CloudEvents v1.0 derived from
+  authoritative point records.
+- Name emitted metrics with OpenMetrics base units and standard suffixes
+  (`_total`, `_seconds`, `_bytes`).
+- Follow RFC 9110 and RFC 9111 for HTTP status codes, conditional semantics,
+  caching, and transport error behavior.
+
 ## Verification
 
 - Test behavior at the affected boundary. Use temporary OpenDAL `fs` stores

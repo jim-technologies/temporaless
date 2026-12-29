@@ -1,0 +1,20 @@
+# Temporaless
+
+> S3/GCS/OpenDAL object-store-backed durable workflow engine — zero database or control plane.
+
+Records (`temporaless.v1`): `temporaless/v2/{ns}/{wf}/{rid}/{workflow|activity/{aid}|timer/{tid}|event/{eid}|claim/{cid}}.binpb`.
+
+## 1. Public SDK APIs
+Wrap unary protobuf handlers directly (no worker registry). All runtime SDKs cross-replay one wire format.
+- **Go**: `storage.NewOpenDALStore`, `storage.SendEvent` (create-once; `PutEvent` operator-only), `workflow.{Run,WrapWorkflow,ExecuteActivity,Activity,AllActivities,Sleep,WaitEvent,Annotate,Current}`, `connectworkflow.Handle`, `dependencies.WaitForWorkflow`, `RetryPolicy` (`maximum_attempts<=100`, `durable_backoff_threshold`, `non_retryable_error_codes`), `NewRetryableActivityError`. Panics recover to `*workflow.UserPanicError` (`ErrUserPanic`), persisted non-retryable as `temporaless.user_panic`.
+- **Python** (async-only): `OpenDALStore`, `ConnectStore`, `send_event`, `run`, `wrap_workflow`, `@wrap_workflow_method`, `workflow.{execute_activity,activity,sleep,wait_event}`, `gather_activities`, `annotate`, `current_workflow`, `ActivityError`.
+- **Rust** (experimental): `OpenDALStore::new`, `workflow::{run,execute_activity,current,annotate}`, `WorkflowOptions`, `ActivityOptions`, `RetryPolicy`, `ActivityError` (claims/timers/events/ConnectStore: Go/Py).
+- **TS** (`@jim-technologies/temporaless`, clients only): `ConnectStore.fromTransport`, `ConnectQueryStore`, `inspectRun`, `projectWorkflowRun`, `workflowPlanDigest`, `verifyApprovedWorkflowPlan`; `/invariant` (`createTemporalessInvariantServer`, `createTemporalessInvariantHttpProxy`).
+
+## 2. Determinism & Safety
+- **Handle binding**: Caller owns deterministic `[A-Za-z0-9._:=-]+` IDs (no clocks/random/map order); reusing an ID replays stored records even if inputs differ. `workflow_type` and `WorkflowOptions.run_order_time` are immutable per run (`ErrWorkflowConflict`/`WorkflowConflictError`).
+- **Idempotency & claims**: External side effects need domain idempotency keys (crash before write = at-least-once). `WorkflowOptions.claim_owner_id` opts into create-if-absent `workflow:execution` + `activity:{id}` claims (S3 `If-None-Match: *`, GCS `ifGenerationMatch=0`, `gocdkclaims`; busy -> `ClaimBusyError`/`ALREADY_EXISTS`). No CAS takeover (stale claims need operator `DeleteClaim`); no check-then-write; `fs` dev-only; `fenced_execution` rejected.
+- **Pause/resume & approval**: Pause via `Sleep`/`WaitEvent` (`TimerPendingError`/`EventPendingError`); resume via `SendEvent`/`send_event` + re-invoke. Hash `WorkflowPlan` (`visualization.Digest`/`plan_digest`/`workflowPlanDigest`, SHA-256 hex), bind server-side, verify via `VerifyApprovedPlan`/`verify_approved_plan`/`verifyApprovedWorkflowPlan` (descriptors + unary RPC allowlist) before `run`, with a new `run_id` per revision.
+
+## 3. Docs
+`docs/sdks.md` | `docs/hard-cases.md` | `docs/claims.md` | `docs/visual-workflows.md`

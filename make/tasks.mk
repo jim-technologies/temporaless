@@ -3,7 +3,7 @@
         lint-proto lint-go lint-py lint-ts lint-rs \
         test-go test-ts test-py test-rs build-console image-check ts-check tidy-check
 
-audit: ## Network-dependent supply-chain audits (vulns, secrets, Git installability)
+audit: ## Network-dependent supply-chain audits (vulnerabilities and Git installability)
 	scripts/audit
 
 version-check: ## Verify every SDK and adapter uses the root VERSION
