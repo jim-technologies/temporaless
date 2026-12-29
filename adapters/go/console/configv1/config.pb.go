@@ -12,6 +12,7 @@
 package configv1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
@@ -899,77 +900,89 @@ var File_temporaless_console_v1_config_proto protoreflect.FileDescriptor
 
 const file_temporaless_console_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"#temporaless/console/v1/config.proto\x12\x16temporaless.console.v1\x1a\x1egoogle/protobuf/duration.proto\"\xcc\x02\n" +
-	"\rConsoleConfig\x12\x16\n" +
-	"\x06listen\x18\x01 \x01(\tR\x06listen\x12\x1f\n" +
-	"\vgrpc_listen\x18\x02 \x01(\tR\n" +
-	"grpcListen\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x12N\n" +
-	"\x0eauthentication\x18\x04 \x01(\v2&.temporaless.console.v1.AuthenticationR\x0eauthentication\x125\n" +
-	"\x06stores\x18\x05 \x03(\v2\x1d.temporaless.console.v1.StoreR\x06stores\x12-\n" +
-	"\x13page_token_key_file\x18\x06 \x01(\tR\x10pageTokenKeyFile\x126\n" +
-	"\x06limits\x18\a \x01(\v2\x1e.temporaless.console.v1.LimitsR\x06limits\"\xd2\x02\n" +
+	"#temporaless/console/v1/config.proto\x12\x16temporaless.console.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\"\x8a\x03\n" +
+	"\rConsoleConfig\x12\"\n" +
+	"\x06listen\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x02R\x06listen\x12)\n" +
+	"\vgrpc_listen\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\n" +
+	"grpcListen\x12\x1e\n" +
+	"\x05title\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x05title\x12V\n" +
+	"\x0eauthentication\x18\x04 \x01(\v2&.temporaless.console.v1.AuthenticationB\x06\xbaH\x03\xc8\x01\x01R\x0eauthentication\x12A\n" +
+	"\x06stores\x18\x05 \x03(\v2\x1d.temporaless.console.v1.StoreB\n" +
+	"\xbaH\a\x92\x01\x04\b\x01\x10@R\x06stores\x127\n" +
+	"\x13page_token_key_file\x18\x06 \x01(\tB\b\xbaH\x05r\x03(\x80 R\x10pageTokenKeyFile\x126\n" +
+	"\x06limits\x18\a \x01(\v2\x1e.temporaless.console.v1.LimitsR\x06limits\"\xed\x02\n" +
 	"\x0eAuthentication\x12>\n" +
 	"\bloopback\x18\x01 \x01(\v2 .temporaless.console.v1.LoopbackH\x00R\bloopback\x12H\n" +
 	"\fstatic_token\x18\x02 \x01(\v2#.temporaless.console.v1.StaticTokenH\x00R\vstaticToken\x12/\n" +
 	"\x03jwt\x18\x03 \x01(\v2\x1b.temporaless.console.v1.JwtH\x00R\x03jwt\x129\n" +
-	"\aopenfga\x18\x04 \x01(\v2\x1f.temporaless.console.v1.OpenFgaR\aopenfga\x12\x1b\n" +
-	"\tuser_type\x18\x05 \x01(\tR\buserType\x12%\n" +
-	"\x0eworkspace_type\x18\x06 \x01(\tR\rworkspaceTypeB\x06\n" +
-	"\x04mode\"\n" +
+	"\aopenfga\x18\x04 \x01(\v2\x1f.temporaless.console.v1.OpenFgaR\aopenfga\x12%\n" +
+	"\tuser_type\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\buserType\x12/\n" +
+	"\x0eworkspace_type\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\rworkspaceTypeB\r\n" +
+	"\x04mode\x12\x05\xbaH\x02\b\x01\"\n" +
 	"\n" +
-	"\bLoopback\",\n" +
-	"\vStaticToken\x12\x1d\n" +
+	"\bLoopback\"8\n" +
+	"\vStaticToken\x12)\n" +
 	"\n" +
-	"token_file\x18\x01 \x01(\tR\ttokenFile\"\xbf\x01\n" +
-	"\x03Jwt\x12\x16\n" +
-	"\x06issuer\x18\x01 \x01(\tR\x06issuer\x12\x1a\n" +
-	"\baudience\x18\x02 \x01(\tR\baudience\x12\x19\n" +
-	"\bjwks_url\x18\x03 \x01(\tR\ajwksUrl\x12\x1b\n" +
-	"\tjwks_file\x18\x04 \x01(\tR\bjwksFile\x12#\n" +
-	"\rsubject_claim\x18\x05 \x01(\tR\fsubjectClaim\x12'\n" +
-	"\x0fworkspace_claim\x18\x06 \x01(\tR\x0eworkspaceClaim\"\x92\x01\n" +
-	"\aOpenFga\x12\x17\n" +
-	"\aapi_url\x18\x01 \x01(\tR\x06apiUrl\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x124\n" +
-	"\x16authorization_model_id\x18\x03 \x01(\tR\x14authorizationModelId\x12\x1d\n" +
+	"token_file\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80 R\ttokenFile\"\x85\x02\n" +
+	"\x03Jwt\x12\"\n" +
+	"\x06issuer\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\x06issuer\x12&\n" +
+	"\baudience\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\bR\baudience\x12)\n" +
+	"\bjwks_url\x18\x03 \x01(\tB\x0e\xbaH\v\xd8\x01\x01r\x06(\x80\x10\x88\x01\x01R\ajwksUrl\x12%\n" +
+	"\tjwks_file\x18\x04 \x01(\tB\b\xbaH\x05r\x03(\x80 R\bjwksFile\x12-\n" +
+	"\rsubject_claim\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\fsubjectClaim\x121\n" +
+	"\x0fworkspace_claim\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x0eworkspaceClaim\"\xc1\x01\n" +
+	"\aOpenFga\x12&\n" +
+	"\aapi_url\x18\x01 \x01(\tB\r\xbaH\n" +
+	"r\b\x10\x01(\x80\x10\x88\x01\x01R\x06apiUrl\x12%\n" +
+	"\bstore_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x02R\astoreId\x12>\n" +
+	"\x16authorization_model_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x14authorizationModelId\x12'\n" +
 	"\n" +
-	"token_file\x18\x04 \x01(\tR\ttokenFile\"\xf0\x03\n" +
-	"\x05Store\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1e\n" +
+	"token_file\x18\x04 \x01(\tB\b\xbaH\x05r\x03(\x80 R\ttokenFile\"\xd5\x04\n" +
+	"\x05Store\x12\x1a\n" +
+	"\x02id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x02id\x12+\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\vdisplayName\x124\n" +
 	"\n" +
-	"namespaces\x18\x03 \x03(\tR\n" +
+	"namespaces\x18\x03 \x03(\tB\x14\xbaH\x11\x92\x01\x0e\x10\x80\x02\x18\x01\"\ar\x05\x10\x01\x18\x80\x02R\n" +
 	"namespaces\x12K\n" +
 	"\n" +
 	"filesystem\x18\x04 \x01(\v2).temporaless.console.v1.FilesystemBackendH\x00R\n" +
 	"filesystem\x123\n" +
 	"\x02s3\x18\x05 \x01(\v2!.temporaless.console.v1.S3BackendH\x00R\x02s3\x12\x1f\n" +
 	"\vlist_claims\x18\x06 \x01(\bR\n" +
-	"listClaims\x12>\n" +
-	"\roverdue_grace\x18\a \x01(\v2\x19.google.protobuf.DurationR\foverdueGrace\x128\n" +
-	"\x18payload_descriptors_file\x18\b \x01(\tR\x16payloadDescriptorsFile\x12\x1c\n" +
-	"\tworkspace\x18\t \x01(\tR\tworkspace\x12#\n" +
+	"listClaims\x12H\n" +
+	"\roverdue_grace\x18\a \x01(\v2\x19.google.protobuf.DurationB\b\xbaH\x05\xaa\x01\x02*\x00R\foverdueGrace\x12B\n" +
+	"\x18payload_descriptors_file\x18\b \x01(\tB\b\xbaH\x05r\x03(\x80 R\x16payloadDescriptorsFile\x12&\n" +
+	"\tworkspace\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tworkspace\x12-\n" +
 	"\rread_relation\x18\n" +
-	" \x01(\tR\freadRelation\x12)\n" +
-	"\x10payload_relation\x18\v \x01(\tR\x0fpayloadRelationB\t\n" +
-	"\abackend\"'\n" +
-	"\x11FilesystemBackend\x12\x12\n" +
-	"\x04root\x18\x01 \x01(\tR\x04root\"\xcd\x01\n" +
-	"\tS3Backend\x12\x16\n" +
-	"\x06bucket\x18\x01 \x01(\tR\x06bucket\x12\x12\n" +
-	"\x04root\x18\x02 \x01(\tR\x04root\x12\x1a\n" +
-	"\bendpoint\x18\x03 \x01(\tR\bendpoint\x12\x16\n" +
-	"\x06region\x18\x04 \x01(\tR\x06region\x12+\n" +
-	"\x12access_key_id_file\x18\x05 \x01(\tR\x0faccessKeyIdFile\x123\n" +
-	"\x16secret_access_key_file\x18\x06 \x01(\tR\x13secretAccessKeyFile\"\xc9\x01\n" +
-	"\x06Limits\x12*\n" +
-	"\x11default_page_size\x18\x01 \x01(\rR\x0fdefaultPageSize\x12\"\n" +
-	"\rmax_page_size\x18\x02 \x01(\rR\vmaxPageSize\x12\x1f\n" +
-	"\vread_budget\x18\x03 \x01(\rR\n" +
-	"readBudget\x12&\n" +
-	"\x0fmax_listed_runs\x18\x04 \x01(\rR\rmaxListedRuns\x12&\n" +
-	"\x0fmax_run_records\x18\x05 \x01(\rR\rmaxRunRecordsBOZMgithub.com/jim-technologies/temporaless/adapters/go/console/configv1;configv1b\x06proto3"
+	" \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\freadRelation\x123\n" +
+	"\x10payload_relation\x18\v \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x0fpayloadRelationB\x10\n" +
+	"\abackend\x12\x05\xbaH\x02\b\x01\"3\n" +
+	"\x11FilesystemBackend\x12\x1e\n" +
+	"\x04root\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80 R\x04root\"\x95\x02\n" +
+	"\tS3Backend\x12\"\n" +
+	"\x06bucket\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x02R\x06bucket\x12\x1c\n" +
+	"\x04root\x18\x02 \x01(\tB\b\xbaH\x05r\x03(\x80\bR\x04root\x12*\n" +
+	"\bendpoint\x18\x03 \x01(\tB\x0e\xbaH\v\xd8\x01\x01r\x06(\x80\x10\x88\x01\x01R\bendpoint\x12 \n" +
+	"\x06region\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x06region\x127\n" +
+	"\x12access_key_id_file\x18\x05 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80 R\x0faccessKeyIdFile\x12?\n" +
+	"\x16secret_access_key_file\x18\x06 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01(\x80 R\x13secretAccessKeyFile\"\xfe\x01\n" +
+	"\x06Limits\x124\n" +
+	"\x11default_page_size\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\x90NR\x0fdefaultPageSize\x12,\n" +
+	"\rmax_page_size\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\x90NR\vmaxPageSize\x12*\n" +
+	"\vread_budget\x18\x03 \x01(\rB\t\xbaH\x06*\x04\x18\xa0\x8d\x06R\n" +
+	"readBudget\x121\n" +
+	"\x0fmax_listed_runs\x18\x04 \x01(\rB\t\xbaH\x06*\x04\x18\xa0\x8d\x06R\rmaxListedRuns\x121\n" +
+	"\x0fmax_run_records\x18\x05 \x01(\rB\t\xbaH\x06*\x04\x18\xa0\x8d\x06R\rmaxRunRecordsBOZMgithub.com/jim-technologies/temporaless/adapters/go/console/configv1;configv1b\x06proto3"
 
 var (
 	file_temporaless_console_v1_config_proto_rawDescOnce sync.Once

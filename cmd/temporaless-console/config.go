@@ -106,6 +106,9 @@ func validateConfig(config *configv1.ConsoleConfig) error {
 			return fmt.Errorf("store %q: a filesystem or s3 backend is required", store.GetId())
 		}
 	}
+	if err := console.ValidateConfig(config); err != nil {
+		return fmt.Errorf("validate config: %w", err)
+	}
 	return nil
 }
 

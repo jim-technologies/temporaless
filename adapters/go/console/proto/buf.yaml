@@ -2,6 +2,8 @@
 # temporaless.v1 contract (the root module), but it follows the same lint
 # rules: every message and field is operator-facing documentation.
 version: v2
+deps:
+  - buf.build/bufbuild/protovalidate
 lint:
   use:
     - STANDARD

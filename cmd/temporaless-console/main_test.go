@@ -128,6 +128,16 @@ stores:
 			yaml:    "listen: 127.0.0.1:8080\nstores: [{id: e, namespaces: [default], filesystem: {root: /x}}]\n",
 			wantErr: "authentication must set",
 		},
+		{
+			name:    "non-positive overdueGrace rejected by protovalidate",
+			yaml:    "listen: 127.0.0.1:8080\nauthentication: {loopback: {}}\nstores: [{id: e, namespaces: [default], filesystem: {root: /x}, overdueGrace: -5s}]\n",
+			wantErr: "overdue_grace",
+		},
+		{
+			name:    "out-of-range limits rejected by protovalidate",
+			yaml:    "listen: 127.0.0.1:8080\nauthentication: {loopback: {}}\nstores: [{id: e, namespaces: [default], filesystem: {root: /x}}]\nlimits: {maxPageSize: 99999}\n",
+			wantErr: "max_page_size",
+		},
 	}
 	for index, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
