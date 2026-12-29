@@ -62,11 +62,19 @@ Use the [Go example](examples/go/fetch-prices), the
 
 ## Develop
 
+All four language toolchains (Go 1.27.4, Python 3.14.10, Rust 1.99.1,
+Node.js 26.14.0, and Buf 1.75.0) are pinned in
+[`.flox/env/manifest.toml`](.flox/env/manifest.toml):
+
 ```sh
-flox activate -- make validate
+flox activate -- make fmt       # format Go, Python, Rust, TypeScript, and protos
+flox activate -- make lint      # run Go, Python, Rust, TypeScript, and proto linters
+flox activate -- make test      # run offline test suites across every language
+flox activate -- make build     # build console, Go, TypeScript, and Rust artifacts
+flox activate -- make validate  # run the full cross-language offline gate
 ```
 
-CI runs the same gate. Use `make generate` after protobuf changes and
+CI runs `make validate`. Use `make generate` after protobuf changes and
 `make audit` for dependency and Git-install checks. See the
 [contributor instructions](AGENTS.md).
 

@@ -4,11 +4,11 @@ Use [AGENTS.md](../AGENTS.md) for repository rules and `make help` for shared co
 
 | Concern | Source of truth |
 | --- | --- |
-| Toolchain | [Flox manifest](.flox/env/manifest.toml) |
-| SDK dependencies | [Dependency policy](docs/dependencies.md) and ecosystem locks |
-| Protobuf and compatibility | [Authored schemas](api/temporaless/v1/), [Buf module](buf.yaml), [generation](buf.gen.yaml) |
-| Layer boundaries | [Architecture](docs/architecture.md), [validation script](scripts/validate) |
-| Git release | [Version marker](VERSION), [version check](scripts/check_versions.py), [release script](scripts/release) |
+| Toolchain | [Flox manifest](../.flox/env/manifest.toml) |
+| SDK dependencies | [Dependency policy](dependencies.md) and ecosystem locks |
+| Protobuf and compatibility | [Authored schemas](../api/temporaless/v1/), [Buf module](../buf.yaml), [generation](../buf.gen.yaml) |
+| Layer boundaries | [Architecture](architecture.md), [validation script](../scripts/validate) |
+| Git release | [Version marker](../VERSION), [version check](../scripts/check_versions.py), [release script](../scripts/release) |
 
 Run `flox activate -- make validate` before review. Use
 `flox activate -- make audit` for supply-chain and Git-install checks.
