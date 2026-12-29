@@ -18,12 +18,15 @@ lint_proto() {
 
 lint_go() {
   if [ -n "${GOLANGCI_LINT:-}" ]; then
-    # Allow Make callers to override GOLANGCI_LINT (e.g. local binary or `go run ...`).
+    # Allow Make callers to override GOLANGCI_LINT (e.g. local binary).
     # shellcheck disable=SC2086
     $GOLANGCI_LINT run ${GO_PKGS:-./...}
-  else
+  elif command -v golangci-lint >/dev/null 2>&1; then
     # shellcheck disable=SC2086
-    "${GO:-go}" run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ${GO_PKGS:-./...}
+    golangci-lint run ${GO_PKGS:-./...}
+  else
+    echo "Missing golangci-lint on PATH; enter the Flox env or set GOLANGCI_LINT." >&2
+    return 1
   fi
   # shellcheck disable=SC2086
   "${GO:-go}" vet ${GO_PKGS:-./...}
@@ -48,11 +51,13 @@ lint_ts() {
     return 0
   fi
   if [ ! -x node_modules/.bin/tsc ]; then
-    npm ci
+    echo "Missing node_modules/.bin/tsc; run 'npm ci' before offline lint." >&2
+    return 1
   fi
   ./node_modules/.bin/tsc -p core/ts/tsconfig.json --noEmit
   if [ ! -x cmd/temporaless-console/ui/node_modules/.bin/tsc ]; then
-    (cd cmd/temporaless-console/ui && npm ci)
+    echo "Missing cmd/temporaless-console/ui/node_modules/.bin/tsc; run '(cd cmd/temporaless-console/ui && npm ci)' before offline lint." >&2
+    return 1
   fi
   (cd cmd/temporaless-console/ui && ./node_modules/.bin/tsc --noEmit)
 }

@@ -103,10 +103,6 @@ def _due_root(namespace: str) -> str:
     return f"{STORAGE_ROOT_PREFIX}/{namespace}/_due/"
 
 
-def _due_invalid_root(namespace: str) -> str:
-    return f"{STORAGE_ROOT_PREFIX}/{namespace}/_due_invalid/"
-
-
 def _timestamp_from_proto(value) -> datetime:
     return value.ToDatetime().replace(tzinfo=UTC)
 
@@ -1674,7 +1670,7 @@ async def _quarantine_due_entry(
     # unbounded series, and—critically—never delete a path that a concurrent
     # timer writer may still be committing.
     digest = hashlib.sha256(ledger_path.encode("utf-8")).hexdigest()[:16]
-    path = f"{_due_invalid_root(namespace)}{digest}.binpb"
+    path = f"{STORAGE_ROOT_PREFIX}/{namespace}/_due_invalid/{digest}.binpb"
     try:
         await operator.create_dir(path.rsplit("/", 1)[0] + "/")
         await operator.write(path, data)

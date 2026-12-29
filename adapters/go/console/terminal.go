@@ -458,7 +458,7 @@ func (service *TerminalService) run(ctx context.Context, sourceID string, params
 	}
 	switch sourceID {
 	case SourceRunSummary:
-		return runSummary(params, description, zone), nil
+		return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Object{Object: runSummaryObject(params, description, zone)}}, nil
 	case SourceRunPending:
 		return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Table{Table: pendingTable(description, zone)}}, nil
 	case SourceRunHistory:
@@ -498,11 +498,6 @@ func runJSON(description *inspectionv1.DescribeRunResponse) (*terminalv1.DataRes
 		return nil, err
 	}
 	return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Json{Json: document}}, nil
-}
-
-func runID(description *inspectionv1.DescribeRunResponse) string {
-	key := description.GetWorkflow().GetKey()
-	return key.GetWorkflowId() + "/" + key.GetRunId()
 }
 
 var stateChoices = []*terminalv1.RecordChoice{
@@ -904,9 +899,10 @@ func storedPayloadTypes(description *inspectionv1.DescribeRunResponse) map[strin
 }
 
 func payloadsObject(description *inspectionv1.DescribeRunResponse) *terminalv1.ObjectPayload {
+	key := description.GetWorkflow().GetKey()
 	object := &terminalv1.ObjectPayload{
 		ObjectType: "Payloads",
-		ObjectId:   runID(description),
+		ObjectId:   key.GetWorkflowId() + "/" + key.GetRunId(),
 		Title:      "Inputs and results",
 	}
 	if description.GetPayloadVisibility() == inspectionv1.PayloadVisibility_PAYLOAD_VISIBILITY_REDACTED {

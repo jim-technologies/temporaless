@@ -56,7 +56,7 @@ func (service *TerminalService) Stream(request *terminalv1.DataRequest, stream t
 		if err != nil {
 			return err
 		}
-		if err := stream.Send(runSummary(params, description, zone)); err != nil {
+		if err := stream.Send(&terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Object{Object: runSummaryObject(params, description, zone)}}); err != nil {
 			return err
 		}
 		sent = true
@@ -83,8 +83,4 @@ func describeRequest(params map[string]string) *inspectionv1.DescribeRunRequest 
 			RunId:      params["run_id"],
 		},
 	}
-}
-
-func runSummary(params map[string]string, description *inspectionv1.DescribeRunResponse, zone displayZone) *terminalv1.DataResponse {
-	return &terminalv1.DataResponse{Payload: &terminalv1.DataResponse_Object{Object: runSummaryObject(params, description, zone)}}
 }
