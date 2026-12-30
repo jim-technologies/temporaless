@@ -18,7 +18,18 @@ from google.protobuf.timestamp_pb2 import Timestamp
 from protovalidate import ValidationError, validate
 
 from temporaless._cache import RunScopedCache
-from temporaless.execution import FencedExecutionUnsupportedError
+from temporaless._fenced_session import FencedSession, fenced_operation_id
+from temporaless.execution import (
+    FENCED_EXECUTION_ATOMIC_RUN_MUTATIONS,
+    ExecutionBusyError,
+    ExecutionFenceError,
+    FencedExecutionError,
+    FencedExecutionStore,
+    FencedExecutionUnsupportedError,
+    is_fenced_coordination_error,
+    validate_acquire_execution_response,
+    validate_fenced_execution_capabilities,
+)
 from temporaless.storage import (
     ACTIVITY_RECORD_SCHEMA_VERSION,
     CLAIM_RECORD_SCHEMA_VERSION,
@@ -381,10 +392,9 @@ async def _await_workflow_infrastructure(
 ) -> TaskResultT:
     try:
         return await awaitable
-    except DecodeError, RunRecordValidationError, ValidationError:
-        # Corrupt records and invalid framework writes are durable invariant
-        # violations, not transient outages. The caller's conflict/terminal
-        # path must expose them rather than retrying forever.
+    except DecodeError, RunRecordValidationError, ValidationError, FencedExecutionError:
+        # Corrupt records, invalid writes, and fenced coordination errors are
+        # authoritative outcomes, not transient backend outages.
         raise
     except WorkflowInfrastructureError:
         raise
@@ -456,6 +466,8 @@ def _is_workflow_continuation_exception(exc: BaseException) -> bool:
             EventPendingError,
             WorkflowDependencyPendingError,
             WorkflowInfrastructureError,
+            ExecutionBusyError,
+            ExecutionFenceError,
         ),
     )
 
@@ -583,6 +595,7 @@ class Workflow:
         options: Options,
         *,
         claim_capability: temporaless_pb2.ClaimCapability | None = None,
+        fenced_session: FencedSession | None = None,
     ) -> None:
         options = normalized_workflow_options(options)
         claim_store: ClaimStore | None = None
@@ -593,6 +606,7 @@ class Workflow:
         self._store = store
         self._claim_store = claim_store
         self._claim_capability = claim_capability
+        self._fenced_session = fenced_session
         self._workflow_id = options.workflow_id
         self._run_id = options.run_id
         self._claim_owner = options.claim_owner_id or None
@@ -1102,13 +1116,30 @@ class Workflow:
                         # again as soon as it starts.
                         release_activity_claim = False
                         result = await execute()
+                        if (
+                            self._fenced_session is not None
+                            and self._fenced_session.lost_error is not None
+                        ):
+                            raise self._fenced_session.lost_error
                         _validate_result_message("activity", result, result_template)
                     except asyncio.CancelledError:
+                        if (
+                            self._fenced_session is not None
+                            and self._fenced_session.lost_error is not None
+                        ):
+                            raise self._fenced_session.lost_error from None
                         # Cancellation can arrive after an external side effect
                         # but before its result record. Retain the create-only
                         # claim for verified operator recovery.
                         raise
+                    except FencedExecutionError:
+                        raise
                     except BaseException as run_err:  # noqa: BLE001
+                        if (
+                            self._fenced_session is not None
+                            and self._fenced_session.lost_error is not None
+                        ):
+                            raise self._fenced_session.lost_error from None
                         completed_at = datetime.now(UTC)
                         failure, retry_schedule_error = _activity_failure_from_exception(run_err)
                         retry_after: timedelta | None = None
@@ -1218,6 +1249,42 @@ class Workflow:
                             assert next_at_ts is not None
                             retrying_record.next_attempt_at.CopyFrom(next_at_ts)
                             pending = TimerPendingError(retry_timer_id, next_attempt_at)
+                            if self._fenced_session is not None:
+                                timer_key = TimerKey(
+                                    workflow_id=self._workflow_id,
+                                    run_id=self._run_id,
+                                    timer_id=retry_timer_id,
+                                )
+                                duration_message = Duration()
+                                duration_message.FromTimedelta(retry_interval)
+                                fire_at_message = Timestamp()
+                                fire_at_message.FromDatetime(next_attempt_at)
+                                timer_created = Timestamp()
+                                timer_created.GetCurrentTime()
+                                retry_timer = temporaless_pb2.TimerRecord(
+                                    schema_version=TIMER_RECORD_SCHEMA_VERSION,
+                                    key=timer_key.to_proto(),
+                                    timer_kind=temporaless_pb2.TIMER_KIND_ACTIVITY_RETRY,
+                                    duration=duration_message,
+                                    status=temporaless_pb2.TIMER_STATUS_SCHEDULED,
+                                    fire_at=fire_at_message,
+                                    created_at=timer_created,
+                                    retry_activity_id=activity_id,
+                                )
+                                await self._fenced_session.apply_mutations(
+                                    [
+                                        temporaless_pb2.ExecutionMutation(put_timer=retry_timer),
+                                        temporaless_pb2.ExecutionMutation(
+                                            put_activity=retrying_record
+                                        ),
+                                    ]
+                                )
+                                if isinstance(self._store, RunScopedCache):
+                                    await self._store.record_timer_and_activity(
+                                        retry_timer, retrying_record
+                                    )
+                                await self._reconcile_due_wake_timers()
+                                raise pending from None
                             try:
                                 # Publish the wake before replay state. A crash
                                 # between these writes may repeat a known-failed
@@ -1743,6 +1810,8 @@ class Workflow:
         Failed acknowledgements intentionally remain scheduled so a scanner
         can safely redeliver the workflow.
         """
+        if self._fenced_session is not None and self._fenced_session.lost_error is not None:
+            return
         for timer_id in tuple(self._due_wake_timer_ids):
             if timer_id == except_timer_id:
                 continue
@@ -1822,6 +1891,8 @@ class Workflow:
         retry_timer_id: str,
     ) -> None:
         """Transition a paired retry timer after its activity is terminal."""
+        if self._fenced_session is not None and self._fenced_session.lost_error is not None:
+            return
         key = TimerKey(
             workflow_id=self._workflow_id,
             run_id=self._run_id,
@@ -1883,6 +1954,18 @@ async def run(
 ) -> ResultT:
     if not inspect.iscoroutinefunction(execute):
         raise ValueError("workflow executor must be async (define it with `async def`)")
+    if options is None:
+        raise ValueError("workflow options are required")
+    fenced_store: FencedExecutionStore | None = None
+    store_incarnation = ""
+    if options.HasField("fenced_execution"):
+        if not isinstance(store, FencedExecutionStore):
+            raise FencedExecutionUnsupportedError("fenced execution is not implemented")
+        caps = await store.get_store_capabilities(temporaless_pb2.GetStoreCapabilitiesRequest())
+        fenced_cap, store_incarnation = validate_fenced_execution_capabilities(caps)
+        if fenced_cap != FENCED_EXECUTION_ATOMIC_RUN_MUTATIONS:
+            raise FencedExecutionUnsupportedError("fenced execution is not implemented")
+        fenced_store = store
     options = normalized_workflow_options(options)
     if options.claim_owner_id and not isinstance(store, ClaimStore):
         raise ValueError("claim store is required when claim owner is provided")
@@ -1947,7 +2030,43 @@ async def run(
     workflow_claim_key: ClaimKey | None = None
     workflow_claim_acquired = False
     acquired_slot_id: str | None = None
+    active_fenced_session: FencedSession | None = None
+    terminal_committed = False
     try:
+        store_for_cache: Store = raw_store
+        if options.HasField("fenced_execution"):
+            assert fenced_store is not None
+            fenced_opts = options.fenced_execution
+            lease_duration = fenced_opts.lease_duration.ToTimedelta()
+            acquire_req = temporaless_pb2.AcquireExecutionRequest(
+                key=key.to_proto(),
+                options=fenced_opts,
+                operation_id=fenced_operation_id("acq", fenced_opts.acquisition_id),
+                store_incarnation=store_incarnation,
+            )
+            try:
+                acq_resp = await fenced_store.acquire_execution(acquire_req)
+            except ExecutionBusyError:
+                fresh = await raw_store.get_workflow(key)
+                fresh_replay, _ = inspect_record(fresh)
+                if fresh_replay is not None:
+                    return fresh_replay
+                raise
+            validate_acquire_execution_response(acquire_req, acq_resp)
+            active_fenced_session = FencedSession(
+                raw_store,
+                fenced_store,
+                key,
+                acq_resp.receipt.acquired,
+                lease_duration,
+            )
+            store_for_cache = cast("Store", active_fenced_session.store())
+
+            record = await raw_store.get_workflow(key)
+            replayed, created_at = inspect_record(record)
+            if replayed is not None:
+                return replayed
+
         # A caller-provided claim_owner_id opts this run into storage-backed
         # single-flight execution. Any existing workflow claim is busy,
         # including one with the same owner: concurrent requests often reuse a
@@ -2029,7 +2148,7 @@ async def run(
 
         # Substitute the user-provided store with a fresh run-scoped cache
         # only after claim arbitration. Writes remain write-through.
-        cache = RunScopedCache(raw_store, key)
+        cache = RunScopedCache(store_for_cache, key)
         store = cast("Store", cache)
         if created_at is not None:
             # Replay: prefetch activities / timers / events in parallel so the
@@ -2083,14 +2202,27 @@ async def run(
             store=store,
             options=options,
             claim_capability=claim_capability,
+            fenced_session=active_fenced_session,
         )
         workflow_annotations = _AnnotationsBag(data=dict(in_progress.annotations))
         annotations_token = _annotations_var.set(workflow_annotations)
         workflow_token = _workflow_var.set(workflow)
         try:
             try:
-                result = await execute(workflow, input_message)
+                if active_fenced_session is not None:
+                    body_task = asyncio.create_task(execute(workflow, input_message))
+                    active_fenced_session.set_body_task(body_task)
+                    try:
+                        result = await body_task
+                    finally:
+                        active_fenced_session.set_body_task(None)
+                    if active_fenced_session.lost_error is not None:
+                        raise active_fenced_session.lost_error
+                else:
+                    result = await execute(workflow, input_message)
                 _validate_result_message("workflow", result, result_template)
+            except FencedExecutionError:
+                raise
             except (
                 TimerPendingError,
                 ClaimBusyError,
@@ -2099,6 +2231,11 @@ async def run(
                 WorkflowDependencyPendingError,
                 WorkflowInfrastructureError,
             ):
+                if (
+                    active_fenced_session is not None
+                    and active_fenced_session.lost_error is not None
+                ):
+                    raise active_fenced_session.lost_error from None
                 annotations = workflow_annotations.snapshot()
                 if dict(in_progress.annotations) != annotations:
                     updated = temporaless_pb2.WorkflowRecord()
@@ -2108,10 +2245,20 @@ async def run(
                     await store.put_workflow(updated)
                 raise
             except asyncio.CancelledError:
+                if (
+                    active_fenced_session is not None
+                    and active_fenced_session.lost_error is not None
+                ):
+                    raise active_fenced_session.lost_error from None
                 # Cancellation is shutdown, not workflow failure. Leave the
                 # record IN_PROGRESS so another invocation can resume.
                 raise
             except BaseException as exc:
+                if (
+                    active_fenced_session is not None
+                    and active_fenced_session.lost_error is not None
+                ):
+                    raise active_fenced_session.lost_error from None
                 completed_at = Timestamp()
                 completed_at.GetCurrentTime()
                 failed = temporaless_pb2.WorkflowRecord(
@@ -2128,11 +2275,14 @@ async def run(
                 if options.HasField("run_order_time"):
                     failed.run_order_time.CopyFrom(options.run_order_time)
                 await store.put_workflow(failed)
+                terminal_committed = True
                 # The terminal record is authoritative. Only now is it safe
                 # to consume due wake timers traversed by this invocation.
                 await workflow._reconcile_due_wake_timers()
                 raise
 
+            if active_fenced_session is not None and active_fenced_session.lost_error is not None:
+                raise active_fenced_session.lost_error
             result_any = Any()
             result_any.Pack(result)
             completed_at = Timestamp()
@@ -2151,12 +2301,25 @@ async def run(
             if options.HasField("run_order_time"):
                 completed.run_order_time.CopyFrom(options.run_order_time)
             await store.put_workflow(completed)
+            terminal_committed = True
             await workflow._reconcile_due_wake_timers()
             return result
         finally:
             _workflow_var.reset(workflow_token)
             _annotations_var.reset(annotations_token)
     finally:
+        if active_fenced_session is not None:
+            release_task = asyncio.create_task(active_fenced_session.release())
+            try:
+                _, release_cancelled = await _await_task_to_completion(release_task)
+            except BaseException as rel_err:
+                if terminal_committed and is_fenced_coordination_error(rel_err):
+                    pass
+                else:
+                    raise
+            else:
+                if release_cancelled is not None:
+                    raise release_cancelled
         held_workflow_claim = workflow_claim_key if workflow_claim_acquired else None
         if claim_store is not None and (
             acquired_slot_id is not None or held_workflow_claim is not None
@@ -2255,8 +2418,6 @@ def wrap_activity(
 def normalized_workflow_options(options: Options) -> Options:
     if options is None:
         raise ValueError("workflow options are required")
-    if options.HasField("fenced_execution"):
-        raise FencedExecutionUnsupportedError("fenced execution is not implemented")
     normalized = Options()
     normalized.CopyFrom(options)
     validate(normalized)

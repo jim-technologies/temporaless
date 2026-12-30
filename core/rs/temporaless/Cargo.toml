@@ -3,7 +3,7 @@ name = "temporaless"
 version.workspace = true
 edition = "2024"
 rust-version = "1.97"
-description = "Experimental Temporaless Rust storage and minimal workflow runtime."
+description = "Temporaless Rust storage, ConnectStore client/server, and durable workflow runtime."
 license = "Apache-2.0"
 repository = "https://github.com/jim-technologies/temporaless"
 publish = false
@@ -13,40 +13,64 @@ publish = false
 # for the same file.
 autobenches = false
 
+[features]
+default = ["s3"]
+# Enable OpenDAL's S3 service + reqwest rustls HTTP transport by default while
+# keeping the base `opendal` entry minimal for `--no-default-features` fs-only builds.
+s3 = ["opendal/services-s3", "opendal/http-transport-reqwest"]
+
 [lib]
 path = "src/lib.rs"
 
 [dependencies]
 # Protobuf runtime. `prost` is the Rust-native protobuf library; `prost-types`
-# carries the well-known types (Duration, Timestamp, Any).
+# carries the well-known types (Duration, Timestamp, Any); `prost-reflect`
+# provides canonical ProtoJSON transcoding for ConnectRPC HTTP/JSON handlers.
 prost = "0.14"
+prost-reflect = { version = "0.16", features = ["serde"] }
 prost-types = "0.14"
 
 # Async runtime. The framework's I/O is async-first.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync", "net", "signal"] }
 
 # Errors.
 thiserror = "2"
 
-# Async trait support for the Queue trait (until trait fns become stable
-# for trait objects). Tiny crate, no transitive deps.
+# Async trait support for `Store`, `QueryStore`, and `Queue`.
 async-trait = "0.1"
 
 # OpenDAL is native Rust — the Go/Python bindings wrap this. Async API for
-# parity with the Python SDK's AsyncOperator.
+# parity with the Python SDK's AsyncOperator. S3 is wired via the default `s3` feature.
 opendal = { version = "0.59.5", default-features = false, features = ["services-fs"] }
+
+# HTTP/ConnectRPC client (`ConnectStore`) and reusable Axum handlers
+# (`RecordStoreService`, `RecordQueryService`).
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio"] }
+base64 = "0.23"
+bytes = "1"
+http = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2.6"
 
 [build-dependencies]
 # build.rs uses prost-build with the pure-Rust protox parser so no system
 # protoc is required. Editions support is needed because the canonical proto
 # is edition 2023.
+prost = "0.14"
 prost-build = "0.14"
 protox = "0.10"
 
 [dev-dependencies]
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "fs", "sync"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "fs", "sync", "net"] }
+tower = { version = "0.5", features = ["util"] }
 
 [[bin]]
 name = "bench-storage"
 path = "benches/storage.rs"
+
+[[bin]]
+name = "temporaless-server"
+path = "src/bin/temporaless_server.rs"

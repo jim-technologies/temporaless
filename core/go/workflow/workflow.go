@@ -96,10 +96,9 @@ func workflowInfrastructureError(operation string, cause error) error {
 	if cause == nil {
 		return nil
 	}
-	// Corrupt records are durable invariant violations, not transient backend
-	// failures. Let the normal terminal/conflict path expose them rather than
-	// retrying forever.
-	if errors.Is(cause, storage.ErrCorruptRecord) {
+	// Corrupt records and fenced coordination errors are authoritative outcomes,
+	// not transient backend outages. Preserve them directly.
+	if errors.Is(cause, storage.ErrCorruptRecord) || isFencedSessionError(cause) {
 		return cause
 	}
 	var infrastructureErr *WorkflowInfrastructureError
@@ -139,6 +138,7 @@ type Workflow struct {
 	store           storage.Store
 	claimStore      storage.ClaimStore
 	claimCapability storage.ClaimCapability
+	fencedSession   *fencedSession
 	workflowID      string
 	runID           string
 	claimOwner      string
@@ -219,6 +219,9 @@ func (w *Workflow) registerConsumedWakeTimer(key storage.TimerKey) {
 // the successor is already durable and any still-SCHEDULED timer is a safe
 // duplicate wake rather than a lost wake.
 func (w *Workflow) acknowledgeConsumedWakeTimers(ctx context.Context, exceptTimerID string) error {
+	if w.fencedSession != nil && w.fencedSession.lostErr() != nil {
+		return nil
+	}
 	w.consumedWakeMu.Lock()
 	timerIDs := make([]string, 0, len(w.consumedWakeTimers))
 	keys := make(map[string]storage.TimerKey, len(w.consumedWakeTimers))
@@ -400,6 +403,30 @@ func Run[Req proto.Message, Resp proto.Message](
 	}
 	if execute == nil {
 		return zero, fmt.Errorf("workflow executor is required")
+	}
+	if options == nil {
+		return zero, fmt.Errorf("workflow options are required")
+	}
+	var fencedStore storage.FencedExecutionStore
+	var storeIncarnation string
+	if options.GetFencedExecution() != nil {
+		var ok bool
+		fencedStore, ok = store.(storage.FencedExecutionStore)
+		if !ok {
+			return zero, storage.ErrFencedExecutionUnsupported
+		}
+		caps, capErr := fencedStore.GetStoreCapabilities(ctx, &temporalessv1.GetStoreCapabilitiesRequest{})
+		if capErr != nil {
+			return zero, capErr
+		}
+		fencedCap, incarnation, capErr := storage.ValidateFencedExecutionCapabilities(caps)
+		if capErr != nil {
+			return zero, capErr
+		}
+		if fencedCap != storage.FencedExecutionAtomicRunMutations {
+			return zero, storage.ErrFencedExecutionUnsupported
+		}
+		storeIncarnation = incarnation
 	}
 	runOptions, err := normalizedWorkflowOptions(options)
 	if err != nil {
@@ -586,18 +613,96 @@ func Run[Req proto.Message, Resp proto.Message](
 		}
 	}
 
+	var activeFencedSession *fencedSession
+	terminalCommitted := false
+	execCtx := ctx
+	storeForCache := rawStore
+	if fencedOpts := runOptions.GetFencedExecution(); fencedOpts != nil {
+		leaseDuration := fencedOpts.GetLeaseDuration().AsDuration()
+		acquireReq := &temporalessv1.AcquireExecutionRequest{
+			Key:              key.Proto(),
+			Options:          fencedOpts,
+			OperationId:      fencedOperationID("acq", fencedOpts.GetAcquisitionId(), 0, 0),
+			StoreIncarnation: storeIncarnation,
+		}
+		acqResp, acqErr := fencedStore.AcquireExecution(ctx, acquireReq)
+		if acqErr != nil {
+			if errors.Is(acqErr, storage.ErrExecutionBusy) {
+				fresh, freshFound, freshErr := rawStore.GetWorkflow(ctx, key)
+				if freshErr != nil {
+					return zero, freshErr
+				}
+				freshReplay, _, freshTerminal, inspectErr := inspectRecord(fresh, freshFound)
+				if freshTerminal || inspectErr != nil {
+					return freshReplay, inspectErr
+				}
+				return zero, &ExecutionBusyError{
+					WorkflowID: key.WorkflowID,
+					RunID:      key.RunID,
+					Cause:      acqErr,
+				}
+			}
+			return zero, acqErr
+		}
+		if valErr := storage.ValidateAcquireExecutionResponse(acquireReq, acqResp); valErr != nil {
+			return zero, valErr
+		}
+		activeFencedSession = newFencedSession(
+			ctx,
+			rawStore,
+			fencedStore,
+			key,
+			acqResp.GetReceipt().GetAcquired(),
+			leaseDuration,
+		)
+		defer func() {
+			releaseErr := activeFencedSession.release(ctx)
+			if lostErr := activeFencedSession.lostErr(); lostErr != nil {
+				if !terminalCommitted {
+					returnResult = zero
+					returnErr = lostErr
+				}
+				return
+			}
+			if releaseErr != nil {
+				if !terminalCommitted {
+					returnResult = zero
+					returnErr = errors.Join(returnErr, releaseErr)
+				} else if !storage.IsFencedCoordinationError(releaseErr) {
+					returnResult = zero
+					returnErr = errors.Join(returnErr, releaseErr)
+				}
+			}
+		}()
+
+		execCtx = activeFencedSession.ctx
+		storeForCache = activeFencedSession.store()
+
+		// State may have changed between the initial read and acquisition (for
+		// example, a prior holder completed and released). Refresh before any
+		// cache/prefetch or workflow-body execution.
+		record, found, err = rawStore.GetWorkflow(execCtx, key)
+		if err != nil {
+			return zero, err
+		}
+		replayed, createdAt, terminal, err = inspectRecord(record, found)
+		if terminal || err != nil {
+			return replayed, err
+		}
+	}
+
 	// Substitute the user-provided store with a run-scoped cache. The cache is
 	// write-through for the underlying store and serves Get-by-key reads from
 	// memory after prefetch — turning N round-trips per replay into one List
 	// per record kind. Out-of-scope reads (e.g. cross-pipeline dependencies)
 	// pass straight through. See cache.go for the full contract.
-	cachedStore := newRunScopedCache(rawStore, key)
+	cachedStore := newRunScopedCache(storeForCache, key)
 	store = cachedStore
 	if createdAt != nil {
 		// Replay: prefetch activities, timers, events in parallel so the body's
 		// subsequent Get calls hit memory instead of issuing N individual
 		// round-trips against the underlying store.
-		if err := cachedStore.prefetch(ctx); err != nil {
+		if err := cachedStore.prefetch(execCtx); err != nil {
 			return zero, err
 		}
 	}
@@ -663,7 +768,7 @@ func Run[Req proto.Message, Resp proto.Message](
 			CreatedAt:     createdAt,
 			RunOrderTime:  runOptions.GetRunOrderTime(),
 		}
-		if err := store.PutWorkflow(ctx, inProgress); err != nil {
+		if err := store.PutWorkflow(execCtx, inProgress); err != nil {
 			return zero, err
 		}
 	} else {
@@ -674,30 +779,42 @@ func Run[Req proto.Message, Resp proto.Message](
 		store:           store,
 		claimStore:      claimStore,
 		claimCapability: claimCapability,
+		fencedSession:   activeFencedSession,
 		workflowID:      runOptions.GetWorkflowId(),
 		runID:           runOptions.GetRunId(),
 		claimOwner:      runOptions.GetClaimOwnerId(),
 	}
-	ctx = context.WithValue(ctx, workflowContextKey{}, workflowContext)
+	bodyCtx := context.WithValue(execCtx, workflowContextKey{}, workflowContext)
 	workflowAnnotations := newAnnotationsBag()
 	for annotationKey, annotationValue := range inProgress.GetAnnotations() {
 		workflowAnnotations.set(annotationKey, annotationValue)
 	}
-	ctx = context.WithValue(ctx, annotationsKey{}, workflowAnnotations)
+	bodyCtx = context.WithValue(bodyCtx, annotationsKey{}, workflowAnnotations)
 
 	result, runErr := invokeUser("workflow", func() (Resp, error) {
-		return execute(ctx, input)
+		return execute(bodyCtx, input)
 	})
+	if activeFencedSession != nil {
+		if lostErr := activeFencedSession.lostErr(); lostErr != nil {
+			return zero, lostErr
+		}
+	}
 	if runErr == nil && isNilMessage(result) {
 		runErr = fmt.Errorf("workflow %q returned a nil result", runOptions.GetWorkflowId())
 	}
 	if runErr != nil {
+		if isFencedSessionError(runErr) {
+			return zero, runErr
+		}
 		if isWorkflowContinuationError(runErr) {
 			annotations := workflowAnnotations.snapshot()
 			if !maps.Equal(inProgress.GetAnnotations(), annotations) {
 				updated := proto.Clone(inProgress).(*temporalessv1.WorkflowRecord)
 				updated.Annotations = annotations
-				if err := store.PutWorkflow(ctx, updated); err != nil {
+				if err := store.PutWorkflow(execCtx, updated); err != nil {
+					if isFencedSessionError(err) {
+						return zero, err
+					}
 					return zero, fmt.Errorf("persist workflow annotations at continuation boundary: %w", err)
 				}
 			}
@@ -716,14 +833,15 @@ func Run[Req proto.Message, Resp proto.Message](
 			Annotations:   workflowAnnotations.snapshot(),
 			RunOrderTime:  runOptions.GetRunOrderTime(),
 		}
-		if err := store.PutWorkflow(ctx, failed); err != nil {
+		if err := store.PutWorkflow(execCtx, failed); err != nil {
 			// No terminal boundary committed: leave any consumed due wakes
 			// SCHEDULED so the scanner can redeliver this workflow.
 			return zero, err
 		}
+		terminalCommitted = true
 		// FAILED is now authoritative. Timer acknowledgement is best-effort and
 		// cannot replace the workflow body's terminal error.
-		_ = workflowContext.acknowledgeConsumedWakeTimers(ctx, "")
+		_ = workflowContext.acknowledgeConsumedWakeTimers(execCtx, "")
 		if failure.GetCode() == temporalessv1.Default_ReservedNames_UserPanicErrorCode {
 			return zero, durableUserPanicError(failure, runErr)
 		}
@@ -746,13 +864,14 @@ func Run[Req proto.Message, Resp proto.Message](
 		Annotations:   workflowAnnotations.snapshot(),
 		RunOrderTime:  runOptions.GetRunOrderTime(),
 	}
-	if err := store.PutWorkflow(ctx, completed); err != nil {
+	if err := store.PutWorkflow(execCtx, completed); err != nil {
 		// No terminal boundary committed: retain consumed due timers as wakes.
 		return zero, err
 	}
+	terminalCommitted = true
 	// COMPLETED is authoritative; stale ledger entries are also safely pruned
 	// by DueTimers if this best-effort acknowledgement cannot be written.
-	_ = workflowContext.acknowledgeConsumedWakeTimers(ctx, "")
+	_ = workflowContext.acknowledgeConsumedWakeTimers(execCtx, "")
 	return result, nil
 }
 
@@ -776,6 +895,9 @@ func isWorkflowContinuationError(err error) bool {
 		errors.Is(err, ErrTimerConflict) ||
 		errors.Is(err, storage.ErrCorruptRecord) {
 		return false
+	}
+	if isFencedSessionError(err) {
+		return true
 	}
 	return errors.Is(err, context.Canceled) ||
 		errors.Is(err, context.DeadlineExceeded) ||
@@ -978,6 +1100,9 @@ func ArmPoll(ctx context.Context, options *PollOptions) (time.Time, error) {
 	record.FireAt = timestamppb.New(fireAt)
 	record.FiredAt = nil
 	if writeErr := workflow.store.PutTimer(ctx, record); writeErr != nil {
+		if isFencedSessionError(writeErr) {
+			return time.Time{}, writeErr
+		}
 		verifyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		verified, verifiedFound, readErr := getTimerAuthoritative(
@@ -1237,6 +1362,9 @@ func Sleep(ctx context.Context, timerID string, duration time.Duration) error {
 		CreatedAt:     timestamppb.New(now),
 	}
 	if writeErr := workflow.store.PutTimer(ctx, record); writeErr != nil {
+		if isFencedSessionError(writeErr) {
+			return writeErr
+		}
 		// A remote store may commit the timer and still lose the response. Read
 		// the authoritative point record with a fresh context so the cache and a
 		// canceled request cannot hide a committed wakeup.
@@ -1784,6 +1912,11 @@ func runActivity[T proto.Message](
 		result, runErr := invokeUser("activity", func() (T, error) {
 			return execute(activityCtx)
 		})
+		if workflow.fencedSession != nil {
+			if lostErr := workflow.fencedSession.lostErr(); lostErr != nil {
+				return zero, lostErr
+			}
+		}
 		completedAt := time.Now().UTC()
 		invalidResult := runErr == nil && isNilMessage(result)
 		if invalidResult {
@@ -1901,6 +2034,47 @@ func runActivity[T proto.Message](
 		if plan.durableThreshold > 0 && interval >= plan.durableThreshold {
 			nextAttemptAt := time.Now().UTC().Add(interval)
 			retryingRecord.NextAttemptAt = timestamppb.New(nextAttemptAt)
+			if workflow.fencedSession != nil {
+				timerKey := storage.TimerKey{
+					Namespace:  storage.DefaultNamespace,
+					WorkflowID: workflow.workflowID,
+					RunID:      workflow.runID,
+					TimerID:    retryTimerID,
+				}
+				existingTimer, timerFound, readErr := getTimerAuthoritative(ctx, workflow.store, timerKey)
+				if readErr != nil {
+					return zero, workflowInfrastructureError("read paired retry timer", readErr)
+				}
+				if timerFound {
+					if _, _, _, conflictErr := activityRetryTimerDetails(existingTimer, timerKey, activityID); conflictErr != nil {
+						return zero, conflictErr
+					}
+				}
+				retryTimer := &temporalessv1.TimerRecord{
+					SchemaVersion:   storage.TimerRecordSchemaVersion,
+					Key:             timerKey.Proto(),
+					TimerKind:       temporalessv1.TimerKind_TIMER_KIND_ACTIVITY_RETRY,
+					Duration:        durationpb.New(interval),
+					Status:          temporalessv1.TimerStatus_TIMER_STATUS_SCHEDULED,
+					FireAt:          timestamppb.New(nextAttemptAt),
+					CreatedAt:       timestamppb.New(time.Now().UTC()),
+					RetryActivityId: activityID,
+				}
+				if _, err := workflow.fencedSession.applyMutations(ctx, []*temporalessv1.ExecutionMutation{
+					{Mutation: &temporalessv1.ExecutionMutation_PutTimer{PutTimer: retryTimer}},
+					{Mutation: &temporalessv1.ExecutionMutation_PutActivity{PutActivity: retryingRecord}},
+				}); err != nil {
+					return zero, err
+				}
+				if cache, ok := workflow.store.(*runScopedCache); ok {
+					cache.recordTimerAndActivity(retryTimer, retryingRecord)
+				}
+				_ = workflow.acknowledgeConsumedWakeTimers(ctx, "")
+				return zero, &TimerPendingError{
+					TimerID: retryTimerID,
+					WakeAt:  nextAttemptAt,
+				}
+			}
 			effectiveWakeAt, timerErr := ensureActivityRetryTimer(ctx, workflow, activityID, retryTimerID, retryingRecord, plan)
 			if timerErr != nil {
 				// The activity body is a known failure. Release its claim even when
@@ -2615,6 +2789,9 @@ func putActivityRetryTimerVerified(
 	if writeErr == nil {
 		return nil
 	}
+	if isFencedSessionError(writeErr) {
+		return writeErr
+	}
 
 	timerID := retryTimerID
 	key := storage.NewTimerKey(workflow.workflowID, workflow.runID, timerID)
@@ -2738,6 +2915,9 @@ func markActivityRetryTimerFired(
 	retryTimerID string,
 ) error {
 	if retryTimerID == "" {
+		return nil
+	}
+	if workflow.fencedSession != nil && workflow.fencedSession.lostErr() != nil {
 		return nil
 	}
 	timerID := retryTimerID
@@ -2909,9 +3089,6 @@ func isNilMessage(message proto.Message) bool {
 func normalizedWorkflowOptions(options *Options) (*Options, error) {
 	if options == nil {
 		return nil, fmt.Errorf("workflow options are required")
-	}
-	if options.GetFencedExecution() != nil {
-		return nil, storage.ErrFencedExecutionUnsupported
 	}
 	normalized := proto.Clone(options).(*temporalessv1.WorkflowOptions)
 	if normalized.GetRunOrderTime() != nil {

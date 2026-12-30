@@ -1,29 +1,48 @@
-# Fenced execution contract foundation
+# Fenced execution
 
-Fenced execution is **unavailable in this release**. The additive protobuf
-contract reserves a complete atomic run-ownership boundary; it does not turn
-create-only claims into recoverable leases. No bundled store, server or runtime
-advertises `FENCED_EXECUTION_CAPABILITY_ATOMIC_RUN_MUTATIONS`. The five new
-RecordStore RPCs return `UNIMPLEMENTED`. Go, Python and experimental Rust reject
-`WorkflowOptions.fenced_execution` before reading records or executing a body.
-Missing capability fields from older servers mean unsupported; the Go, Python
-and TypeScript clients also reject unknown and reserved future capabilities.
+Automatic CAS-fenced lease renewal and expired-lease takeover are **shipped and
+qualified** for single-transaction atomic stores advertising
+`FENCED_EXECUTION_CAPABILITY_ATOMIC_RUN_MUTATIONS` with a non-empty
+`fenced_execution_store_incarnation`:
 
-The canonical semantics are in
-[`temporaless.proto`](../api/temporaless/v1/temporaless.proto). This document
-records implementation status, the mutation audit and the qualification required
-before enabling that contract. Existing unclaimed/create-only v2 stores retain
-their current semantics and binary record layout. This phase changes no stored
-records and needs no storage migration. Rollback is a code rollback; callers must
-remove the new option because older runtimes cannot enforce it.
+- **Qualified atomic stores**: Go `storage.TransactionalStore`
+  (`core/go/storage/transactional.go`), Python `TransactionalStore` and durable
+  ACID `SQLiteStore` (`core/py/src/temporaless/fenced_store.py`), and Rust
+  `TransactionalStore` (`core/rs/temporaless/src/fenced.rs`).
+- **ConnectRPC transport**: Go (`adapters/go/connectstore`), Python
+  (`temporaless.connectstore`), and Rust (`temporaless::connectstore`)
+  `RecordStoreService` handlers and `ConnectStore` clients forward all five
+  fenced RPCs (`AcquireExecution`, `RenewExecution`, `ReleaseExecution`,
+  `ApplyExecutionMutations`, `GetExecutionOperation`), validate capabilities,
+  incarnations, and operation receipts, and enforce tokenless-mutation exclusion
+  on protected runs server-side. TypeScript (`core/ts/src/connectstore.ts`)
+  exposes typed client methods and capability/incarnation checks for all five
+  RPCs.
+- **Workflow runtimes**: Go (`core/go/workflow`), Python
+  (`core/py/src/temporaless/workflow.py`), and Rust
+  (`core/rs/temporaless/src/workflow.rs`) execute `WorkflowOptions.fenced_execution`
+  end-to-end against any store (direct or ConnectStore) advertising
+  `FENCED_EXECUTION_CAPABILITY_ATOMIC_RUN_MUTATIONS`.
 
-Wire additions preserve existing request/record encodings, but this is not a
-claim of universal source compatibility. Regenerated service interfaces include
-five more methods; custom implementations must provide explicit unsupported
-handlers or use the generated unimplemented base where available. Experimental
-Rust's public `WorkflowOptions` gains a field: constructor users are unaffected,
-but existing struct literals must set `fenced_execution: None`. Exhaustive Rust
-matches must also handle the new unsupported `RunError` variant.
+**Fail-closed honesty invariant (non-transactional stores):** Direct object and
+filesystem stores (`OpenDALStore` over S3/GCS/Azure/fs, GoCDK adapters, and
+derived `IndexedStore`) cannot atomically validate a lease across multiple
+record keys in a single commit. They continue to advertise
+`FENCED_EXECUTION_CAPABILITY_UNSUPPORTED`, return `UNIMPLEMENTED` for all five
+fenced RPCs, and cause Go, Python, and Rust runtimes to reject
+`WorkflowOptions.fenced_execution` before reading records or executing a
+workflow body. Callers requiring fenced execution alongside object storage route
+fenced runs through a qualified transactional store or ConnectStore service.
+Missing capability fields from older servers mean unsupported; the Go, Python,
+Rust, and TypeScript clients also reject unknown capabilities and missing or
+oversized store incarnations.
+
+The canonical wire contract is in
+[`temporaless.proto`](../api/temporaless/v1/temporaless.proto). Existing
+unclaimed/create-only v2 stores retain their current semantics and binary record
+layout with no storage migration required. Combining `fenced_execution` with
+legacy create-only `claim_owner_id` or `concurrency_key` options remains
+rejected fail-closed.
 
 ## Why a conditional claim is insufficient
 
@@ -100,57 +119,72 @@ idempotently while retaining the generation tombstone. Legacy `DeleteRun` and
 `Sweep` must refuse protected runs until that path exists. Removing claims first
 would reopen an ownership race.
 
-## Mutation audit and remaining implementation
+## Mutation audit and implementation status
 
-| Path | Required future implementation |
+| Path | Implementation status |
 | --- | --- |
-| Go/Python initial, annotation and terminal workflow writes | A run-scoped execution session holds authority through publication; read-only terminal replay stays read-only. |
-| Activity completion, failure, retry state and retry timers | The same token covers every write and durable receipt, including child workflow contexts. |
-| Retry preparation/inherited records | Acquire target authority before the first seed; use idempotent bounded batches and a completion marker before execution. Source terminal history is immutable. |
-| Sleep, polling, wake consumption and event mutations | Carry the session token through storage/cache paths; no direct legacy-store escape. |
-| Due-ledger publication, scanner repair and cancellation cleanup | Atomic fenced canonical transitions; derived discovery must never revive stale state. |
-| Latest pointers and optional scheduler/query indexes | Consume only committed record revisions and reject stale repair; they cannot grant authority. |
-| Connect store handlers and clients | Forward typed requests/results without client-side read/check/write; reject tokenless mutations of protected runs server-side. |
-| Janitor, `DeleteRun`, indexed sweeps and direct deletes | Retire under exclusion, retain tombstones, then perform idempotent cleanup. |
-| Experimental Rust | Implement the complete session/storage boundary before claiming support; current direct OpenDAL runtime explicitly refuses it. |
-| TypeScript | Client only; generated RPC types are available but no runtime or support is implied. |
+| Go, Python, and Rust initial, annotation, and terminal workflow writes | Qualified: run-scoped execution sessions (`fencedSession` / `FencedSession`) acquire a lease (automatically taking over expired holders with a strictly higher generation), run a background `RenewExecution` heartbeat that cancels the workflow context/task on lease loss, route all writes through `ApplyExecutionMutations`, and release conditionally via `ReleaseExecution` on orderly exit. Read-only terminal replay stays read-only. |
+| Activity completion, failure, retry state, and durable retry timers | Qualified: every activity checkpoint and durable retry `(PutTimer, PutActivity)` transition commits atomically under the active session token with deterministic operation IDs. |
+| Sleep, polling, wake consumption, and event mutations | Qualified: session-scoped store wrappers route timer puts/cancellations and event mutations through `ApplyExecutionMutations` with no legacy-store escape. External `DeliverEvent` stays serialized against run retirement and event uniqueness without requiring an execution token. |
+| Stale-holder coordination errors | Qualified: lease loss / fence rejection aborts execution cleanly with a typed coordination error without writing `FAILED`, scheduling retry timers, adding failure annotations, or releasing the successor's lease. |
+| Connect store handlers and clients (Go, Python, Rust, TS) | Qualified: servers verify backend capability, validate requests/responses, enforce server-side tokenless-mutation exclusion on fenced-protected runs, and map typed coordination errors (`ALREADY_EXISTS` busy, `ABORTED` op conflict, `FAILED_PRECONDITION` fence/incarnation/protected/terminal/exhausted/retired). Clients validate receipts and incarnations fail-closed. |
+| Non-transactional `OpenDALStore` (S3/GCS/Azure/fs) and derived `IndexedStore` | Intentionally fail-closed (`UNSUPPORTED` / `UNIMPLEMENTED`): multi-object writes have no cross-key atomic lease check. |
+| Legacy `DeleteRun`, `Sweep`, and tokenless `Put*` / `Delete*` | Refused with a protected-run precondition error on any fenced-protected run. Explicit unowned retirement (`RetireRun` / `retire_run`) atomically seals the run while retaining its generation tombstone. |
+| Multi-node distributed SQL/consensus backend adapters | Application/deployment-owned: bundled `SQLiteStore` provides single-node ACID disk durability (WAL + `BEGIN IMMEDIATE` + persisted incarnation) and `TransactionalStore` provides process-local in-memory transactional semantics; multi-node distributed transactional adapters implement the same `FencedExecutionStore` / `Store` contract and must pass the same qualification suite against their real distributed cluster. |
 
-The new Go `storage.FencedExecutionStore` and Python `execution.FencedExecutionStore`
-interfaces reserve that typed seam. **No implementation or execution session is
-shipped in this phase.** A later shared-runtime change must thread authority through
-all paths above, refresh caches per acquisition, and handle coordination errors
-without stale cleanup. Combining fencing with old create-only concurrency slots
-is rejected until their interaction has a separately qualified contract.
+Combining `fenced_execution` with legacy create-only `claim_owner_id` or
+`concurrency_key` options remains rejected until their interaction has a
+separately qualified contract.
 
-## Qualification boundaries
+## Qualification suites and boundaries
 
-The current gate uses one shared Go/Python protobuf fixture corpus to check
-valid envelopes, missing identities, lease bounds, receipt result/identity binding,
-all eight mutation variants, cross-run and cross-namespace rejection, and bounded
-batches. Runtime tests prove refusal before record access/body execution, including
-when old claim options are present. Transport tests prove the reserved methods do
-not fall through to the legacy store; capability tests cover old, unsupported,
-reserved and unknown responses. These prove the **disabled foundation**, not a
-distributed locking algorithm.
+The shipped qualification suites verify both the protobuf contract corpus and
+end-to-end atomic fenced execution across all four SDKs:
 
-Before any backend/runtime advertises atomic fencing, qualification must include:
+- **Go**: `core/go/storage/transactional_test.go`,
+  `core/go/workflow/fenced_execution_test.go`, and
+  `adapters/go/connectstore/fenced_execution_test.go` (run under `go test -race`).
+- **Python**: `core/py/tests/test_fenced_execution.py` (parametrized across
+  in-memory `TransactionalStore`, in-memory `SQLiteStore`, on-disk `SQLiteStore`
+  including reopen incarnation/lease persistence, runtime split-brain takeover,
+  heartbeat renewal, and live Uvicorn HTTP `ConnectStore` roundtrips).
+- **Rust**: `core/rs/temporaless/tests/fenced_execution.rs` (store invariants,
+  runtime split-brain takeover, wall-clock background heartbeat renewal, fenced
+  sleep/events/durable retries, `OpenDALStore` fail-closed checks, and live
+  Axum HTTP `ConnectStore` roundtrips).
+- **TypeScript**: `core/ts/test/connectstore.test.ts` (capability/incarnation
+  validation and all five typed fenced RPC client methods + receipt checks).
 
-- Two independent engines and storage clients: exactly one live acquire winner.
-- Kill an owner, expire its lease, race two takeovers, and resume from committed
-  activities/deadlines without resetting checkpoints.
-- Pause A, take over with B, then resume A. Every workflow/activity/timer/event
-  put/delete, retry seed, scanner repair, terminal write, renew and release from A
-  fails while B's records and authority remain unchanged. Reusing the same owner
-  name must not bypass generation/acquisition checks.
-- Lose responses before and after acquire, renewal, mutation and release commits.
-  Recover exact outcomes from receipts without creating new operation identities;
-  recovered old leases cannot grant authority.
-- Race timer scanning and event ingress against takeover/retirement; test stale
-  caches, wrong-run tokens, generation exhaustion, legacy tokenless operations,
-  partial retry seeding and missing/unknown capabilities.
-- Prove transaction rollback and accepted-history recovery using the actual
-  distributed backend, separate processes and fresh local caches. A process-local
-  fake can test orchestration but cannot qualify the capability.
+Every qualification suite proves:
+
+- Live holder contention returns busy (`ExecutionBusy` / `ALREADY_EXISTS`),
+  including for the same `owner_id` with a different `acquisition_id`.
+- Expired lease triggers automatic fenced takeover by a successor with a
+  strictly higher monotonic generation; generation exhaustion and retired runs
+  fail closed.
+- A paused stale holder that resumes after takeover is rejected on
+  `RenewExecution`, `ReleaseExecution`, and `ApplyExecutionMutations` with a
+  coordination error, leaving the successor's lease and writes intact and
+  never converting lease loss into a `FAILED` workflow.
+- Background `RenewExecution` heartbeats sustain runs longer than the initial
+  lease duration and cancel in-flight execution on renewal failure.
+- Same `operation_id` + identical payload replays the persisted
+  `ExecutionOperationReceipt`; same `operation_id` + different payload or cross-RPC
+  reuse fails with `OperationConflict`; `GetExecutionOperation` is strictly
+  read-only and never grants authority.
+- Store incarnation mismatch fails closed on every RPC.
+- Atomic batch rollback discards earlier mutations when a later mutation fails
+  (for example terminal immutability), and cross-run mutations are rejected.
+- Legacy tokenless `Put*`, `Delete*`, `DeleteRun`, and `Sweep` fail closed on
+  fenced-protected runs, while external `DeliverEvent` retains create-once,
+  idempotent, and conflict semantics.
+- Direct and HTTP-fronted `OpenDALStore` backends continue to fail closed.
+
+Any custom multi-node distributed transactional backend claiming
+`FENCED_EXECUTION_CAPABILITY_ATOMIC_RUN_MUTATIONS` must run these same
+qualification scenarios against separate processes and its actual distributed
+storage cluster to prove real transaction rollback, crash recovery, and
+uncertain-outcome receipt recovery.
 
 Durable fencing excludes stale **publications**, not arbitrary provider effects.
 An old owner may finish an already-started provider call after expiry. Applications

@@ -17,7 +17,26 @@ from google.protobuf.timestamp_pb2 import Timestamp
 from protobuf.wkt import Any as ConnectAny
 from protovalidate import ValidationError, validate
 
-from temporaless.execution import current_fenced_execution_capability
+from temporaless.execution import (
+    FENCED_EXECUTION_UNSUPPORTED,
+    ExecutionBusyError,
+    ExecutionFenceError,
+    FencedExecutionError,
+    FencedExecutionStore,
+    FencedExecutionUnsupportedError,
+    FencedRunProtectedError,
+    GenerationExhaustedError,
+    OperationConflictError,
+    RunRetiredError,
+    StoreIncarnationMismatchError,
+    TerminalImmutableError,
+    validate_acquire_execution_response,
+    validate_apply_execution_mutations_response,
+    validate_fenced_execution_capabilities,
+    validate_get_execution_operation_response,
+    validate_release_execution_response,
+    validate_renew_execution_response,
+)
 from temporaless.storage import (
     CREATE_ONLY_EVENT_DELIVERY,
     NO_ATOMIC_EVENT_DELIVERY,
@@ -65,6 +84,26 @@ class RecordStoreClient(Protocol):
     async def get_store_capabilities(
         self, request: temporaless_pb2.GetStoreCapabilitiesRequest
     ) -> temporaless_pb2.GetStoreCapabilitiesResponse: ...
+
+    async def acquire_execution(
+        self, request: temporaless_pb2.AcquireExecutionRequest
+    ) -> temporaless_pb2.AcquireExecutionResponse: ...
+
+    async def renew_execution(
+        self, request: temporaless_pb2.RenewExecutionRequest
+    ) -> temporaless_pb2.RenewExecutionResponse: ...
+
+    async def release_execution(
+        self, request: temporaless_pb2.ReleaseExecutionRequest
+    ) -> temporaless_pb2.ReleaseExecutionResponse: ...
+
+    async def apply_execution_mutations(
+        self, request: temporaless_pb2.ApplyExecutionMutationsRequest
+    ) -> temporaless_pb2.ApplyExecutionMutationsResponse: ...
+
+    async def get_execution_operation(
+        self, request: temporaless_pb2.GetExecutionOperationRequest
+    ) -> temporaless_pb2.GetExecutionOperationResponse: ...
 
     async def get_activity(
         self, request: temporaless_pb2.GetActivityRequest
@@ -177,12 +216,50 @@ class RecordQueryClient(Protocol):
     ) -> temporaless_pb2.RecordQueryServiceDueTimersResponse: ...
 
 
+def _map_fenced_precondition_error(exc: ConnectError) -> FencedExecutionError | None:
+    message = exc.message or ""
+    if message.startswith("store_incarnation_mismatch:"):
+        return StoreIncarnationMismatchError(message)
+    if message.startswith("fenced_run_protected:"):
+        return FencedRunProtectedError(message)
+    if message.startswith("terminal_immutable:"):
+        return TerminalImmutableError(message)
+    if message.startswith("generation_exhausted:"):
+        return GenerationExhaustedError(message)
+    if message.startswith("run_retired:"):
+        return RunRetiredError(message)
+    if message.startswith("execution_fence:"):
+        return ExecutionFenceError(message)
+    return None
+
+
+def _fenced_connect_error(exc: FencedExecutionError) -> ConnectError:
+    if isinstance(exc, FencedExecutionUnsupportedError):
+        return ConnectError(Code.UNIMPLEMENTED, str(exc))
+    if isinstance(exc, ExecutionBusyError):
+        return ConnectError(Code.ALREADY_EXISTS, f"execution_busy: {exc}")
+    if isinstance(exc, OperationConflictError):
+        return ConnectError(Code.ABORTED, f"operation_conflict: {exc}")
+    if isinstance(exc, StoreIncarnationMismatchError):
+        return ConnectError(Code.FAILED_PRECONDITION, f"store_incarnation_mismatch: {exc}")
+    if isinstance(exc, FencedRunProtectedError):
+        return ConnectError(Code.FAILED_PRECONDITION, f"fenced_run_protected: {exc}")
+    if isinstance(exc, TerminalImmutableError):
+        return ConnectError(Code.FAILED_PRECONDITION, f"terminal_immutable: {exc}")
+    if isinstance(exc, GenerationExhaustedError):
+        return ConnectError(Code.FAILED_PRECONDITION, f"generation_exhausted: {exc}")
+    if isinstance(exc, RunRetiredError):
+        return ConnectError(Code.FAILED_PRECONDITION, f"run_retired: {exc}")
+    return ConnectError(Code.FAILED_PRECONDITION, f"execution_fence: {exc}")
+
+
 async def _storage_rpc[ResponseT](
     awaitable: Awaitable[ResponseT],
     *,
     event_key: EventKey | None = None,
+    fenced_rpc: bool = False,
 ) -> ResponseT:
-    """Preserve permanent remote corruption as the Store's typed sentinel."""
+    """Preserve permanent remote corruption and fenced errors as typed sentinels."""
     try:
         return await awaitable
     except ConnectError as exc:
@@ -190,6 +267,18 @@ async def _storage_rpc[ResponseT](
             raise RunRecordValidationError(
                 f"remote record service reported corrupt storage data: {exc}"
             ) from exc
+        if fenced_rpc:
+            if exc.code is Code.UNIMPLEMENTED:
+                raise FencedExecutionUnsupportedError(exc.message) from exc
+            if exc.code is Code.ALREADY_EXISTS:
+                raise ExecutionBusyError(exc.message) from exc
+            if exc.code is Code.ABORTED:
+                raise OperationConflictError(exc.message) from exc
+            if exc.code is Code.FAILED_PRECONDITION:
+                mapped = _map_fenced_precondition_error(exc)
+                if mapped is not None:
+                    raise mapped from exc
+                raise ExecutionFenceError(exc.message) from exc
         if exc.code is Code.FAILED_PRECONDITION:
             for detail in exc.details:
                 if (
@@ -222,6 +311,9 @@ async def _storage_rpc[ResponseT](
                 raise RunRecordValidationError(
                     f"remote event delivery error detail has an invalid reason {value.reason}"
                 ) from exc
+            mapped = _map_fenced_precondition_error(exc)
+            if mapped is not None:
+                raise mapped from exc
         raise
 
 
@@ -272,11 +364,67 @@ class ConnectStore:
             )
         )
 
+    async def get_store_capabilities(
+        self, request: temporaless_pb2.GetStoreCapabilitiesRequest
+    ) -> temporaless_pb2.GetStoreCapabilitiesResponse:
+        return await _storage_rpc(self._client.get_store_capabilities(request))
+
     async def fenced_execution_capability(self) -> temporaless_pb2.FencedExecutionCapability:
         response = await _storage_rpc(
             self._client.get_store_capabilities(temporaless_pb2.GetStoreCapabilitiesRequest())
         )
-        return current_fenced_execution_capability(response.fenced_execution_capability)
+        capability, _ = validate_fenced_execution_capabilities(response)
+        return capability
+
+    async def acquire_execution(
+        self, request: temporaless_pb2.AcquireExecutionRequest
+    ) -> temporaless_pb2.AcquireExecutionResponse:
+        response = await _storage_rpc(
+            self._client.acquire_execution(request),
+            fenced_rpc=True,
+        )
+        validate_acquire_execution_response(request, response)
+        return response
+
+    async def renew_execution(
+        self, request: temporaless_pb2.RenewExecutionRequest
+    ) -> temporaless_pb2.RenewExecutionResponse:
+        response = await _storage_rpc(
+            self._client.renew_execution(request),
+            fenced_rpc=True,
+        )
+        validate_renew_execution_response(request, response)
+        return response
+
+    async def release_execution(
+        self, request: temporaless_pb2.ReleaseExecutionRequest
+    ) -> temporaless_pb2.ReleaseExecutionResponse:
+        response = await _storage_rpc(
+            self._client.release_execution(request),
+            fenced_rpc=True,
+        )
+        validate_release_execution_response(request, response)
+        return response
+
+    async def apply_execution_mutations(
+        self, request: temporaless_pb2.ApplyExecutionMutationsRequest
+    ) -> temporaless_pb2.ApplyExecutionMutationsResponse:
+        response = await _storage_rpc(
+            self._client.apply_execution_mutations(request),
+            fenced_rpc=True,
+        )
+        validate_apply_execution_mutations_response(request, response)
+        return response
+
+    async def get_execution_operation(
+        self, request: temporaless_pb2.GetExecutionOperationRequest
+    ) -> temporaless_pb2.GetExecutionOperationResponse:
+        response = await _storage_rpc(
+            self._client.get_execution_operation(request),
+            fenced_rpc=True,
+        )
+        validate_get_execution_operation_response(request, response)
+        return response
 
     async def claim_capability(self) -> temporaless_pb2.ClaimCapability:
         response = await _storage_rpc(
@@ -637,30 +785,81 @@ class RecordStoreService:
     async def acquire_execution(
         self, request: temporaless_pb2.AcquireExecutionRequest, ctx: RequestContext | None
     ) -> temporaless_pb2.AcquireExecutionResponse:
-        raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        if self._fenced_store is None:
+            raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        _validate_rpc_request(request)
+        try:
+            response = await self._fenced_store.acquire_execution(request)
+            validate_acquire_execution_response(request, response)
+            return response
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        except (ValidationError, ValueError) as exc:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(exc)) from exc
 
     async def renew_execution(
         self, request: temporaless_pb2.RenewExecutionRequest, ctx: RequestContext | None
     ) -> temporaless_pb2.RenewExecutionResponse:
-        raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        if self._fenced_store is None:
+            raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        _validate_rpc_request(request)
+        try:
+            response = await self._fenced_store.renew_execution(request)
+            validate_renew_execution_response(request, response)
+            return response
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        except (ValidationError, ValueError) as exc:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(exc)) from exc
 
     async def release_execution(
         self, request: temporaless_pb2.ReleaseExecutionRequest, ctx: RequestContext | None
     ) -> temporaless_pb2.ReleaseExecutionResponse:
-        raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        if self._fenced_store is None:
+            raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        _validate_rpc_request(request)
+        try:
+            response = await self._fenced_store.release_execution(request)
+            validate_release_execution_response(request, response)
+            return response
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        except (ValidationError, ValueError) as exc:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(exc)) from exc
 
     async def apply_execution_mutations(
         self, request: temporaless_pb2.ApplyExecutionMutationsRequest, ctx: RequestContext | None
     ) -> temporaless_pb2.ApplyExecutionMutationsResponse:
-        raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        if self._fenced_store is None:
+            raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        _validate_rpc_request(request)
+        try:
+            response = await self._fenced_store.apply_execution_mutations(request)
+            validate_apply_execution_mutations_response(request, response)
+            return response
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        except (ValidationError, ValueError) as exc:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(exc)) from exc
 
     async def get_execution_operation(
         self, request: temporaless_pb2.GetExecutionOperationRequest, ctx: RequestContext | None
     ) -> temporaless_pb2.GetExecutionOperationResponse:
-        raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        if self._fenced_store is None:
+            raise ConnectError(Code.UNIMPLEMENTED, "fenced execution is not implemented")
+        _validate_rpc_request(request)
+        try:
+            response = await self._fenced_store.get_execution_operation(request)
+            validate_get_execution_operation_response(request, response)
+            return response
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        except (ValidationError, ValueError) as exc:
+            raise ConnectError(Code.INVALID_ARGUMENT, str(exc)) from exc
 
     _claim_store: ClaimStore | None
     _event_delivery_store: EventDeliveryStore | None
+    _fenced_store: FencedExecutionStore | None
 
     def __init__(self, store: Store, claim_store: ClaimStore | None = None) -> None:
         self._store = store
@@ -671,6 +870,7 @@ class RecordStoreService:
         else:
             self._claim_store = None
         self._event_delivery_store = store if isinstance(store, EventDeliveryStore) else None
+        self._fenced_store = store if isinstance(store, FencedExecutionStore) else None
 
     async def get_store_capabilities(
         self,
@@ -697,10 +897,21 @@ class RecordStoreService:
                     Code.INTERNAL,
                     f"event delivery store returned invalid capability {event_capability}",
                 )
+        fenced_capability = FENCED_EXECUTION_UNSUPPORTED
+        fenced_incarnation = ""
+        if self._fenced_store is not None:
+            try:
+                fenced_caps = await self._fenced_store.get_store_capabilities(request)
+                fenced_capability, fenced_incarnation = validate_fenced_execution_capabilities(
+                    fenced_caps
+                )
+            except FencedExecutionError as exc:
+                raise ConnectError(Code.INTERNAL, str(exc)) from exc
         return temporaless_pb2.GetStoreCapabilitiesResponse(
             claim_capability=capability,
             event_delivery_capability=event_capability,
-            fenced_execution_capability=temporaless_pb2.FENCED_EXECUTION_CAPABILITY_UNSUPPORTED,
+            fenced_execution_capability=fenced_capability,
+            fenced_execution_store_incarnation=fenced_incarnation,
         )
 
     async def get_activity(
@@ -730,7 +941,10 @@ class RecordStoreService:
             _validate_activity_record(request.record)
         except (ValidationError, ValueError) as exc:
             raise _invalid_record_request("activity", exc) from exc
-        await self._store.put_activity(request.record)
+        try:
+            await self._store.put_activity(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.PutActivityResponse()
 
     async def get_workflow(
@@ -760,7 +974,10 @@ class RecordStoreService:
             _validate_workflow_record(request.record)
         except (ValidationError, ValueError) as exc:
             raise _invalid_record_request("workflow", exc) from exc
-        await self._store.put_workflow(request.record)
+        try:
+            await self._store.put_workflow(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.PutWorkflowResponse()
 
     async def get_latest_workflow_run(
@@ -817,7 +1034,10 @@ class RecordStoreService:
             _validate_timer_record(request.record)
         except (ValidationError, ValueError) as exc:
             raise _invalid_record_request("timer", exc) from exc
-        await self._store.put_timer(request.record)
+        try:
+            await self._store.put_timer(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.PutTimerResponse()
 
     async def get_claim(
@@ -861,9 +1081,11 @@ class RecordStoreService:
             _validate_claim_record(request.record)
         except (ValidationError, ValueError) as exc:
             raise _invalid_record_request("claim", exc) from exc
-        return temporaless_pb2.TryCreateClaimResponse(
-            created=await self._claim_store.try_create_claim(request.record)
-        )
+        try:
+            created = await self._claim_store.try_create_claim(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        return temporaless_pb2.TryCreateClaimResponse(created=created)
 
     async def delete_claim(
         self,
@@ -883,9 +1105,11 @@ class RecordStoreService:
                 Code.FAILED_PRECONDITION,
                 "configured claim store does not support claim release",
             )
-        return temporaless_pb2.DeleteClaimResponse(
-            deleted=await self._claim_store.delete_claim(claim_key_from_proto(request.key))
-        )
+        try:
+            deleted = await self._claim_store.delete_claim(claim_key_from_proto(request.key))
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
+        return temporaless_pb2.DeleteClaimResponse(deleted=deleted)
 
     async def get_event(
         self,
@@ -914,7 +1138,10 @@ class RecordStoreService:
             _validate_event_record(request.record)
         except (ValidationError, ValueError) as exc:
             raise _invalid_record_request("event", exc) from exc
-        await self._store.put_event(request.record)
+        try:
+            await self._store.put_event(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.PutEventResponse()
 
     async def deliver_event(
@@ -950,6 +1177,8 @@ class RecordStoreService:
             )
         try:
             disposition = await self._event_delivery_store.deliver_event(request.record)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         except (
             DecodeError,
             ValidationError,
@@ -1041,7 +1270,10 @@ class RecordStoreService:
         ctx: RequestContext | None,
     ) -> temporaless_pb2.DeleteWorkflowResponse:
         _validate_rpc_request(request)
-        deleted = await self._store.delete_workflow(workflow_key_from_proto(request.key))
+        try:
+            deleted = await self._store.delete_workflow(workflow_key_from_proto(request.key))
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.DeleteWorkflowResponse(deleted=deleted)
 
     async def delete_activity(
@@ -1050,7 +1282,10 @@ class RecordStoreService:
         ctx: RequestContext | None,
     ) -> temporaless_pb2.DeleteActivityResponse:
         _validate_rpc_request(request)
-        deleted = await self._store.delete_activity(activity_key_from_proto(request.key))
+        try:
+            deleted = await self._store.delete_activity(activity_key_from_proto(request.key))
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.DeleteActivityResponse(deleted=deleted)
 
     async def delete_timer(
@@ -1059,7 +1294,10 @@ class RecordStoreService:
         ctx: RequestContext | None,
     ) -> temporaless_pb2.DeleteTimerResponse:
         _validate_rpc_request(request)
-        deleted = await self._store.delete_timer(timer_key_from_proto(request.key))
+        try:
+            deleted = await self._store.delete_timer(timer_key_from_proto(request.key))
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.DeleteTimerResponse(deleted=deleted)
 
     async def delete_event(
@@ -1068,7 +1306,10 @@ class RecordStoreService:
         ctx: RequestContext | None,
     ) -> temporaless_pb2.DeleteEventResponse:
         _validate_rpc_request(request)
-        deleted = await self._store.delete_event(event_key_from_proto(request.key))
+        try:
+            deleted = await self._store.delete_event(event_key_from_proto(request.key))
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         return temporaless_pb2.DeleteEventResponse(deleted=deleted)
 
     async def delete_run(
@@ -1086,10 +1327,15 @@ class RecordStoreService:
         claims = await self._claims_for_run(key)
         if self._claim_store is not None:
             for claim in claims:
-                if await self._claim_store.delete_claim(claim_key_from_proto(claim.key)):
-                    deleted += 1
+                try:
+                    if await self._claim_store.delete_claim(claim_key_from_proto(claim.key)):
+                        deleted += 1
+                except FencedExecutionError as exc:
+                    raise _fenced_connect_error(exc) from exc
         try:
             deleted += await self._store.delete_run(key)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         except (DecodeError, ValidationError, ValueError) as exc:
             raise ConnectError(Code.DATA_LOSS, f"invalid record in run deletion: {exc}") from exc
         return temporaless_pb2.DeleteRunResponse(deleted=deleted)
@@ -1240,6 +1486,8 @@ class RecordQueryService:
         max_age = request.max_age.ToTimedelta()
         try:
             deleted = await self._query.sweep(request.namespace, now, max_age)
+        except FencedExecutionError as exc:
+            raise _fenced_connect_error(exc) from exc
         except ClaimRunListingUnsupportedError as exc:
             raise ConnectError(
                 Code.FAILED_PRECONDITION,
@@ -1384,6 +1632,31 @@ class LocalRecordStoreClient:
         self, request: temporaless_pb2.GetStoreCapabilitiesRequest
     ) -> temporaless_pb2.GetStoreCapabilitiesResponse:
         return await self.service.get_store_capabilities(request, None)
+
+    async def acquire_execution(
+        self, request: temporaless_pb2.AcquireExecutionRequest
+    ) -> temporaless_pb2.AcquireExecutionResponse:
+        return await self.service.acquire_execution(request, None)
+
+    async def renew_execution(
+        self, request: temporaless_pb2.RenewExecutionRequest
+    ) -> temporaless_pb2.RenewExecutionResponse:
+        return await self.service.renew_execution(request, None)
+
+    async def release_execution(
+        self, request: temporaless_pb2.ReleaseExecutionRequest
+    ) -> temporaless_pb2.ReleaseExecutionResponse:
+        return await self.service.release_execution(request, None)
+
+    async def apply_execution_mutations(
+        self, request: temporaless_pb2.ApplyExecutionMutationsRequest
+    ) -> temporaless_pb2.ApplyExecutionMutationsResponse:
+        return await self.service.apply_execution_mutations(request, None)
+
+    async def get_execution_operation(
+        self, request: temporaless_pb2.GetExecutionOperationRequest
+    ) -> temporaless_pb2.GetExecutionOperationResponse:
+        return await self.service.get_execution_operation(request, None)
 
     async def get_workflow(
         self, request: temporaless_pb2.GetWorkflowRequest

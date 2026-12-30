@@ -408,6 +408,26 @@ func (c *runScopedCache) refreshTimer(
 	return rec, true, nil
 }
 
+func (c *runScopedCache) recordTimerAndActivity(
+	timer *temporalessv1.TimerRecord,
+	activity *temporalessv1.ActivityRecord,
+) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if timer != nil {
+		key := storage.TimerKeyFromProto(timer.GetKey())
+		if c.inScope(key.Namespace, key.WorkflowID, key.RunID) {
+			c.timers[key.TimerID] = timer
+		}
+	}
+	if activity != nil {
+		key := storage.ActivityKeyFromProto(activity.GetKey())
+		if c.inScope(key.Namespace, key.WorkflowID, key.RunID) {
+			c.activities[key.ActivityID] = activity
+		}
+	}
+}
+
 func (c *runScopedCache) PutTimer(ctx context.Context, record *temporalessv1.TimerRecord) error {
 	if err := c.inner.PutTimer(ctx, record); err != nil {
 		return err

@@ -99,6 +99,15 @@ func ErrorToCode(err error) (connect.Code, string, bool) {
 	if errors.Is(err, storage.ErrFencedExecutionUnsupported) {
 		return connect.CodeUnimplemented, err.Error(), true
 	}
+	if errors.Is(err, storage.ErrExecutionBusy) {
+		return connect.CodeAlreadyExists, err.Error(), true
+	}
+	if errors.Is(err, storage.ErrOperationConflict) {
+		return connect.CodeAborted, err.Error(), true
+	}
+	if storage.IsFencedCoordinationError(err) {
+		return connect.CodeFailedPrecondition, err.Error(), true
+	}
 	if errors.Is(err, workflow.ErrClaimRelease) {
 		return connect.CodeInternal, err.Error(), true
 	}

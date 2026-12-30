@@ -560,3 +560,162 @@ async fn due_timers_respects_fractional_pre_epoch_wake_and_rejects_corrupt_times
         ));
     }
 }
+
+#[tokio::test]
+async fn latest_pointer_tracks_monotonic_run_order_and_dangling_refs() {
+    let (_tmp, store) = new_store();
+    let t1 = SystemTime::UNIX_EPOCH + Duration::from_secs(100);
+    let t2 = SystemTime::UNIX_EPOCH + Duration::from_secs(200);
+    let t0 = SystemTime::UNIX_EPOCH + Duration::from_secs(50);
+
+    let mut r1 = mk_workflow_record("wf-latest", "r1", v1::WorkflowStatus::Completed);
+    r1.run_order_time = Some(proto_timestamp(t1));
+    r1.completed_at = Some(proto_timestamp(t1));
+    store.put_workflow(&r1).await.unwrap();
+
+    let mut r2 = mk_workflow_record("wf-latest", "r2", v1::WorkflowStatus::Completed);
+    r2.run_order_time = Some(proto_timestamp(t2));
+    r2.completed_at = Some(proto_timestamp(t2));
+    store.put_workflow(&r2).await.unwrap();
+
+    // Older run_order_time backfill must not overwrite newer latest pointer.
+    let mut r0 = mk_workflow_record("wf-latest", "r0", v1::WorkflowStatus::Completed);
+    r0.run_order_time = Some(proto_timestamp(t0));
+    r0.completed_at = Some(proto_timestamp(t2 + Duration::from_secs(10)));
+    store.put_workflow(&r0).await.unwrap();
+
+    let pointer = store
+        .get_latest_workflow_run("", "wf-latest")
+        .await
+        .unwrap()
+        .expect("latest pointer");
+    assert_eq!(pointer.key.unwrap().run_id, "r2");
+
+    // Deleting the referenced run turns the pointer into absent (None).
+    assert!(
+        store
+            .delete_workflow(&WorkflowKey::new("wf-latest", "r2"))
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .get_latest_workflow_run("", "wf-latest")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn due_ledger_repairs_missing_canonical_timer_and_tombstones_deletes() {
+    let (tmp, store) = new_store();
+    store
+        .put_workflow(&mk_workflow_record(
+            "wf-due",
+            "r1",
+            v1::WorkflowStatus::InProgress,
+        ))
+        .await
+        .unwrap();
+
+    let past = proto_timestamp(SystemTime::now() - Duration::from_secs(30));
+    let timer = v1::TimerRecord {
+        schema_version: v1::RecordSchemaVersion::Timer as i32,
+        key: Some(TimerKey::new("wf-due", "r1", "t-shadow").to_proto()),
+        timer_kind: v1::TimerKind::Sleep as i32,
+        duration: Some(prost_types::Duration {
+            seconds: 10,
+            nanos: 0,
+        }),
+        status: v1::TimerStatus::Scheduled as i32,
+        fire_at: Some(past),
+        created_at: Some(now_ts()),
+        fired_at: None,
+        retry_activity_id: String::new(),
+    };
+    store.put_timer(&timer).await.unwrap();
+
+    // Remove the canonical point to simulate a crash right after _due write.
+    let canonical_path = tmp
+        .path()
+        .join("temporaless/v2/default/wf-due/r1/timer/t-shadow.binpb");
+    assert!(canonical_path.exists());
+    std::fs::remove_file(&canonical_path).unwrap();
+
+    // First scan repairs the canonical point and defers dispatch.
+    let first = store.due_timers("", SystemTime::now()).await.unwrap();
+    assert!(first.is_empty());
+    assert!(canonical_path.exists());
+
+    // Second scan observes the repaired pair and dispatches.
+    let second = store.due_timers("", SystemTime::now()).await.unwrap();
+    assert_eq!(second.len(), 1);
+    assert_eq!(second[0].key.timer_id, "t-shadow");
+
+    // Deletion writes a tombstone and excludes it from due_timers/get_timer.
+    assert!(
+        store
+            .delete_timer(&TimerKey::new("wf-due", "r1", "t-shadow"))
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .get_timer(&TimerKey::new("wf-due", "r1", "t-shadow"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        store
+            .due_timers("", SystemTime::now())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn deliver_event_enforces_create_once_and_idempotency() {
+    let (_tmp, store) = new_store();
+    assert_eq!(
+        store.claim_capability(),
+        v1::ClaimCapability::CreateOnlyClaims
+    );
+    assert_eq!(
+        store.event_delivery_capability(),
+        v1::EventDeliveryCapability::CreateOnly
+    );
+
+    let key = EventKey::new("wf-ev", "r1", "ev-1");
+    let event = v1::EventRecord {
+        schema_version: v1::RecordSchemaVersion::Event as i32,
+        key: Some(key.to_proto()),
+        payload: Some(prost_types::Any {
+            type_url: "type.googleapis.com/google.protobuf.StringValue".into(),
+            value: b"payload-a".to_vec(),
+        }),
+        received_at: Some(now_ts()),
+    };
+    assert_eq!(
+        store.deliver_event(&event).await.unwrap(),
+        v1::EventDeliveryDisposition::Created
+    );
+    assert_eq!(
+        store.deliver_event(&event).await.unwrap(),
+        v1::EventDeliveryDisposition::Idempotent
+    );
+
+    let conflicting = v1::EventRecord {
+        payload: Some(prost_types::Any {
+            type_url: "type.googleapis.com/google.protobuf.StringValue".into(),
+            value: b"payload-b".to_vec(),
+        }),
+        ..event
+    };
+    assert!(matches!(
+        store.deliver_event(&conflicting).await,
+        Err(StoreError::EventConflict(_))
+    ));
+}

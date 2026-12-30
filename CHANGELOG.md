@@ -14,9 +14,27 @@ lockstep policy.
 
 ## [Unreleased]
 
-- Update the locked Rust serde_json dependency to 1.0.157.
+## [0.14.0] - 2026-12-30
 
-- Remove the Git-history credential scan from the dependency and Git-install audit.
+### Added
+
+- Add qualified automatic CAS-fenced execution and stale-claim takeover across
+  Go, Python, Rust, and TypeScript (`FencedStore`, transactional claim fencing,
+  and fenced workflow sessions).
+- Add OpenDAL S3 backend support and `ConnectStore` client/server parity in
+  Rust (`core/rs/temporaless`).
+- Enforce `protovalidate` constraints on console configuration.
+
+### Fixed
+
+- Preserve pre-epoch and fractional workflow timestamps across Go, Python, and
+  Rust storage backends, and release cancellation test barriers on timeouts.
+
+### Changed
+
+- Update the locked Rust `serde_json` dependency to 1.0.157.
+- Remove the Git-history credential scan from the dependency and Git-install
+  audit.
 
 ## [0.13.0] - 2026-12-04
 

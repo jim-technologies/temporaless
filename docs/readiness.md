@@ -10,7 +10,8 @@ recovery. Optional storage projections support inspection and analytics.
 | Activity retries | Shipped bounded retry policies, attempt records, and durable long backoffs with repair of interrupted timer/activity writes. [Retry repair tests](../core/go/workflow/retry_timer_repair_test.go), [Python retry tests](../core/py/tests/test_durable_retry.py). |
 | Durable sleep and polling | Shipped protobuf timer records and typed pending results. Scanners discover due work; a deployment must invoke the owning application handler. [Scheduling contract](scheduling.md), [Go scanner](../adapters/go/timerscanner/scanner.go). |
 | Event delivery | Shipped create-once delivery, duplicate acceptance, and conflict rejection when the store advertises atomic create. Direct Go OpenDAL does not provide this capability. [Go delivery](../core/go/storage/events.go), [hard cases](hard-cases.md#event-delivery-races). |
-| Claims and concurrency | Shipped workflow/activity claims and concurrency slots on capable backends. Current claims are create-only; expired claims cannot be taken over automatically. [Claim contract](claims.md), [execution claim tests](../core/go/workflow/execution_claim_test.go). |
+| Claims and concurrency | Shipped workflow/activity create-only claims and concurrency slots on capable backends (expired create-only claims require manual recovery). [Claim contract](claims.md), [execution claim tests](../core/go/workflow/execution_claim_test.go). |
+| Fenced execution (CAS lease renewal & stale takeover) | Shipped and qualified on single-transaction atomic stores (`TransactionalStore` in Go/Python/Rust, durable `SQLiteStore` in Python) and ConnectStore HTTP servers/clients across Go, Python, Rust, and TS client. Direct non-transactional `OpenDALStore` backends remain fail-closed (`UNSUPPORTED`). [Fenced execution](fenced-execution.md), [Go tests](../core/go/workflow/fenced_execution_test.go), [Python tests](../core/py/tests/test_fenced_execution.py), [Rust tests](../core/rs/temporaless/tests/fenced_execution.rs). |
 | Protobuf handler integration | Shipped options-driven wrappers, generated storage/query RPCs, and ConnectRPC adapters. [Go wrappers](../core/go/workflow/wrap.go), [application boundary](canonical-workflows.md). |
 | Operator tools | Shipped inspection, explicit resets, backfill, timer scanning, and retention helpers. Their cadence and safe operating conditions remain deployment-owned. [Operator CLI](operator-cli.md), [runbook](runbook.md). |
 | Logging and index notifications | Optional Go/Python storage-server interceptors emit CloudEvents containing protobuf keys after successful mutation RPCs. Publication is best-effort. [Go interceptor](../adapters/go/cloudevents/interceptor.go), [Python interceptor](../adapters/py/cloudevents/src/temporaless_cloudevents/adapter.py). |
@@ -31,10 +32,15 @@ recovery. Optional storage projections support inspection and analytics.
    application outbox. Keep activities small enough for the hosting platform;
    remote worker scheduling, heartbeats, and fenced long-running execution
    require an appropriate adapter. [Side effects](hard-cases.md#side-effects).
-3. **Crash claim recovery.** Verify that the previous worker is gone before
-   deleting a stranded create-only claim. Lease expiry and matching owner IDs
-   do not prove it is safe to resume. CAS renewal and takeover are not
-   implemented. [Lease lifecycle](claims.md#lease-lifecycle).
+3. **Crash claim recovery vs. fenced takeover.** For create-only claims on
+   object storage (`OpenDALStore`), verify that the previous worker is gone
+   before deleting a stranded claim — lease expiry and matching owner IDs do
+   not prove it is safe to resume. For automatic heartbeat renewal and
+   expired-lease takeover with stale-writer exclusion, configure
+   `WorkflowOptions.fenced_execution` against a qualified transactional store
+   (or a ConnectStore service fronting one); direct non-transactional object
+   stores intentionally remain fail-closed. [Fenced execution](fenced-execution.md),
+   [Lease lifecycle](claims.md#lease-lifecycle).
 4. **Bounded scans and retention.** Core due-ledger and run-scoped listings
    materialize their selected namespace or run. Bound those scopes, preserve
    active timers through the recovery horizon, and compact ledger tombstones

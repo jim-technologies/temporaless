@@ -10,12 +10,13 @@ because a crash can occur after a side effect but before its checkpoint.
 
 ## Backend behavior
 
-| Backend | Claim capability |
-| --- | --- |
-| Python OpenDAL | Create-only when the selected operator advertises `write_with_if_not_exists`. |
-| Go OpenDAL | Point records. Use a separate [GoCDK claim adapter](../adapters/go/gocdkclaims/README.md) or an atomic-capable remote store for claims. |
-| GoCDK | Conditional creation with `WriterOptions.IfNotExist`. Use a driver with native preconditions for distributed execution. Fileblob coordination is local to the adapter instance. |
-| Experimental Rust | The OpenDAL store exposes a low-level conditional write on capable operators. The workflow runtime does not compose the production claim lifecycle. |
+| Backend | Claim capability | Fenced execution capability |
+| --- | --- | --- |
+| Python OpenDAL | Create-only when the selected operator advertises `write_with_if_not_exists`. | `UNSUPPORTED` (fail-closed; no cross-key atomic transactions). |
+| Go OpenDAL | Point records. Use a separate [GoCDK claim adapter](../adapters/go/gocdkclaims/README.md) or an atomic-capable remote store for claims. | `UNSUPPORTED` (fail-closed). |
+| GoCDK | Conditional creation with `WriterOptions.IfNotExist`. Use a driver with native preconditions for distributed execution. Fileblob coordination is local to the adapter instance. | `UNSUPPORTED` (fail-closed). |
+| Rust OpenDAL | Low-level conditional write on capable operators. | `UNSUPPORTED` (fail-closed). |
+| Qualified transactional stores (`TransactionalStore` in Go/Python/Rust; durable `SQLiteStore` in Python; ConnectStore fronting one) | Create-only claims for unprotected runs (refused on fenced-protected runs). | `ATOMIC_RUN_MUTATIONS` with automatic heartbeat renewal, expired-lease takeover, and stale-writer exclusion. |
 
 `CLAIM_CAPABILITY_CREATE_ONLY_CLAIMS` lets applications opt into
 coordination. `NO_CLAIMS` and `UNSPECIFIED` reject claim-dependent options.
@@ -69,6 +70,10 @@ stop dispatch for the affected scope, prove the previous worker has stopped,
 and delete the exact claim with the authorized claim API. Retry with the same
 run ID and observe the result before resuming normal delivery.
 
-Safe automatic takeover requires a conditional lifecycle and fenced writes.
-See the [fenced execution contract](fenced-execution.md) and the
+For automatic heartbeat renewal and expired-lease takeover with split-brain
+writer exclusion, use `WorkflowOptions.fenced_execution` against a qualified
+transactional store (`TransactionalStore`, Python `SQLiteStore`, or a
+ConnectStore service backed by one). Direct non-transactional object stores
+(`OpenDALStore`) fail closed when `fenced_execution` is requested.
+See [fenced execution](fenced-execution.md) and the
 [operator recovery procedures](runbook.md#2-spike-in-claimbusy-errors-codealready_exists).

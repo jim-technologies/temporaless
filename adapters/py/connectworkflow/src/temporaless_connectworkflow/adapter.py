@@ -8,7 +8,12 @@ from functools import wraps
 from connectrpc.code import Code
 from connectrpc.errors import ConnectError
 from google.protobuf.message import Message
-from temporaless.execution import FencedExecutionUnsupportedError
+from temporaless.execution import (
+    ExecutionBusyError,
+    ExecutionFenceError,
+    FencedExecutionUnsupportedError,
+    OperationConflictError,
+)
 from temporaless.storage import Store
 from temporaless.workflow import (
     ActivityConflictError,
@@ -43,6 +48,12 @@ def error_to_connect_code(exc: BaseException) -> tuple[Code, str] | None:
     """Return the stable ConnectRPC code and message for a framework error."""
     if isinstance(exc, FencedExecutionUnsupportedError):
         return (Code.UNIMPLEMENTED, str(exc))
+    if isinstance(exc, ExecutionBusyError):
+        return (Code.ALREADY_EXISTS, str(exc))
+    if isinstance(exc, OperationConflictError):
+        return (Code.ABORTED, str(exc))
+    if isinstance(exc, ExecutionFenceError):
+        return (Code.FAILED_PRECONDITION, str(exc))
     if isinstance(exc, ClaimReleaseError):
         return (Code.INTERNAL, str(exc))
     if isinstance(

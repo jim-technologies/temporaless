@@ -295,6 +295,21 @@ class RunScopedCache:
                 self._timers[key.timer_id] = record
         return record
 
+    async def record_timer_and_activity(
+        self,
+        timer: temporaless_pb2.TimerRecord,
+        activity: temporaless_pb2.ActivityRecord,
+    ) -> None:
+        timer_key = _validate_timer_record(timer)
+        activity_key = _validate_activity_record(activity)
+        async with self._lock:
+            if self._in_scope(timer_key.namespace, timer_key.workflow_id, timer_key.run_id):
+                self._timers[timer_key.timer_id] = timer
+            if self._in_scope(
+                activity_key.namespace, activity_key.workflow_id, activity_key.run_id
+            ):
+                self._activities[activity_key.activity_id] = activity
+
     async def put_timer(self, record: temporaless_pb2.TimerRecord) -> None:
         key = _validate_timer_record(record)
         await self._inner.put_timer(record)

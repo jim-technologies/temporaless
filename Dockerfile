@@ -1,30 +1,37 @@
 # Production containers for Temporaless.
 #
-# The default (target-less) build is the ConnectStore server: it builds the
-# example/py/production_server.py wiring; for your own service, replace the CMD
-# line with your entrypoint. Multi-stage: builder installs deps + the editable
-# package, runtime ships only the resulting venv + source. Result is ~140 MB on
-# python:3.14-slim.
+# Three runtime targets live in this multi-stage Dockerfile:
 #
-# `docker build --target console .` builds the optional read-only console
-# (cmd/temporaless-console) instead: Node builds its UI, Go embeds it, and the
-# distroless runtime carries the binary, CA certificates, and the
-# libffi/libgcc runtime OpenDAL's purego binding loads. The console has no
-# runtime dependency on OpenSSL. At start OpenDAL
-# unpacks one native library per storage service into TMPDIR and the console
-# removes them once its stores are open, so /tmp must be writable and allow
-# execution (an in-memory emptyDir when the root filesystem is read-only;
-# Docker's --tmpfs needs the exec option). Mount the
-# configuration at /etc/temporaless-console/console.yaml and every credential
-# as a file it names; nothing else is written.
-# `make image-check` builds this target from HEAD, runs it that way, and
-# scans it with Trivy (scripts/image-check).
+# 1. `docker build --target console .` builds the optional read-only Go console
+#    (`cmd/temporaless-console`) on `gcr.io/distroless/base-nossl-debian13:nonroot`
+#    (`USER 65532:65532`). Node builds its UI, Go embeds it, and the distroless
+#    runtime carries the binary, CA certificates, and libffi/libgcc for
+#    OpenDAL's purego binding. At start OpenDAL unpacks one native library per
+#    storage service into TMPDIR and removes them once its stores are open, so
+#    `/tmp` must be writable and exec-capable (an in-memory emptyDir or
+#    `--tmpfs ...,exec`). `make image-check` builds, smokes, and Trivy-scans it.
+#
+# 2. `docker build --target temporaless .` builds the distroless Rust
+#    `temporaless-server` binary (`core/rs/temporaless/src/bin/temporaless_server.rs`)
+#    on `gcr.io/distroless/base-nossl-debian13:nonroot` (`USER 65532:65532`),
+#    serving `/healthz`, `/readyz`, and bearer-authenticated `RecordStoreService`
+#    / `RecordQueryService` protobuf endpoints over OpenDAL `fs` (until
+#    `opendal` `services-s3` is enabled in `Cargo.lock`).
+#
+# 3. The default (target-less) `runtime` stage builds the Python SDK
+#    ConnectStore example (`examples/py/production_server.py`) on
+#    `python:3.14.10-slim` (trixie). Python SDK example targets intentionally
+#    retain `python:3.14.10-slim` rather than `distroless/base-nossl` because
+#    the CPython 3.14 interpreter, `uv`-locked virtualenv, and OpenDAL's Python
+#    wheel (`libstdc++6` C++ ABI) require a full Python + Debian slim userspace.
+#    For your own Python service, replace the final `CMD` with your entrypoint.
 
 # Every base image is pinned by tag and digest here, once; update the tag and
 # the digest together. IMAGE_VERSION, IMAGE_REVISION and IMAGE_CREATED set
-# the OCI version, revision and created labels of both runtime stages.
+# the OCI version, revision and created labels of all runtime stages.
 ARG NODE_IMAGE="node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389"
 ARG GO_IMAGE="golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28"
+ARG RUST_IMAGE="docker.io/library/rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f"
 ARG DEBIAN_IMAGE="debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
 ARG DISTROLESS_IMAGE="gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5"
 ARG PYTHON_IMAGE="python:3.14.10-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
@@ -90,6 +97,50 @@ EXPOSE 8080
 # Probes: GET /healthz and GET /readyz.
 ENTRYPOINT ["/usr/local/bin/temporaless-console", "-config", "/etc/temporaless-console/console.yaml"]
 
+FROM ${RUST_IMAGE} AS rust-build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY api api
+COPY core/rs core/rs
+RUN cargo build --release --locked --bin temporaless-server \
+    && strip target/release/temporaless-server \
+    && test -x target/release/temporaless-server
+
+FROM ${DEBIAN_IMAGE} AS rust-runtime-libs
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libgcc-s1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /rootfs/etc/ssl /rootfs/tmp \
+    && cp -a /etc/ssl/certs /rootfs/etc/ssl/ \
+    && for lib in /usr/lib/*/libgcc_s.so.1*; do \
+        mkdir -p "/rootfs$(dirname "$lib")"; \
+        cp -a "$lib" "/rootfs$lib"; \
+      done \
+    && chmod 1777 /rootfs/tmp
+
+FROM ${DISTROLESS_IMAGE} AS temporaless
+ARG DISTROLESS_IMAGE
+ARG IMAGE_CREATED="1970-01-01T00:00:00Z"
+ARG IMAGE_REVISION="unknown"
+ARG IMAGE_VERSION="unknown"
+LABEL org.opencontainers.image.base.name="${DISTROLESS_IMAGE}" \
+      org.opencontainers.image.created="${IMAGE_CREATED}" \
+      org.opencontainers.image.description="Temporaless Rust RecordStoreService server" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.revision="${IMAGE_REVISION}" \
+      org.opencontainers.image.source="https://github.com/jim-technologies/temporaless" \
+      org.opencontainers.image.title="temporaless-server" \
+      org.opencontainers.image.version="${IMAGE_VERSION}"
+COPY --from=rust-runtime-libs /rootfs/ /
+COPY --chmod=0555 --from=rust-build /src/target/release/temporaless-server /usr/local/bin/temporaless-server
+USER 65532:65532
+EXPOSE 8080
+# Probes: GET /healthz and GET /readyz. Fail-closed until AUTH_TOKEN and
+# TEMPORALESS_STORAGE_SCHEME=fs (+ TEMPORALESS_ALLOW_UNSAFE_FS=1) are set.
+ENTRYPOINT ["/usr/local/bin/temporaless-server"]
+
+# Python SDK example server (requires CPython 3.14 + uv venv + libstdc++6;
+# cannot run on distroless/base-nossl).
 FROM ${PYTHON_IMAGE} AS builder
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \

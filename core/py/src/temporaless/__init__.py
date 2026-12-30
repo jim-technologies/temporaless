@@ -28,6 +28,18 @@ submodule API is stable and documented.
 """
 
 from temporaless.connectstore import ConnectStore, asgi_application
+from temporaless.execution import (
+    ExecutionBusyError,
+    ExecutionFenceError,
+    FencedExecutionError,
+    FencedExecutionStore,
+    FencedExecutionUnsupportedError,
+    FencedRunProtectedError,
+    OperationConflictError,
+    StoreIncarnationMismatchError,
+    TerminalImmutableError,
+)
+from temporaless.fenced_store import SQLiteStore, TransactionalStore
 from temporaless.storage import (
     ActivityKey,
     EventDeliveryConflictError,
@@ -92,16 +104,27 @@ __all__ = [
     "EventDeliveryUnsupportedError",
     "EventKey",
     "EventPendingError",
+    "ExecutionBusyError",
+    "ExecutionFenceError",
+    "FencedExecutionError",
+    "FencedExecutionStore",
+    "FencedExecutionUnsupportedError",
+    "FencedRunProtectedError",
     "OpenDALStore",
+    "OperationConflictError",
     "NodeProjection",
     "Options",
     "PollOptions",
     "RetryPolicy",
     "RunInspection",
     "RunProjection",
+    "SQLiteStore",
     "Store",
+    "StoreIncarnationMismatchError",
+    "TerminalImmutableError",
     "TimerKey",
     "TimerPendingError",
+    "TransactionalStore",
     "Workflow",
     "WorkflowDependencyFailedError",
     "WorkflowDependencyPendingError",

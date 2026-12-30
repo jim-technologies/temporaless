@@ -3,6 +3,8 @@ import { durationFromMs, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createClient, type Client, type Transport } from "@connectrpc/connect";
 import {
   ActivityStatus,
+  AcquireExecutionRequestSchema,
+  ApplyExecutionMutationsRequestSchema,
   DeleteActivityRequestSchema,
   DeleteClaimRequestSchema,
   DeleteEventRequestSchema,
@@ -17,6 +19,7 @@ import {
   GetActivityRequestSchema,
   GetClaimRequestSchema,
   GetEventRequestSchema,
+  GetExecutionOperationRequestSchema,
   GetLatestWorkflowRunRequestSchema,
   GetStoreCapabilitiesRequestSchema,
   GetTimerRequestSchema,
@@ -35,24 +38,41 @@ import {
   RecordQueryServiceListActivitiesRequestSchema,
   RecordSchemaVersion,
   RecordStoreService,
+  ReleaseExecutionRequestSchema,
+  RenewExecutionRequestSchema,
   SweepRequestSchema,
   TimerStatus,
   TryCreateClaimRequestSchema,
   WorkflowStatus,
+  type AcquireExecutionRequest,
+  type AcquireExecutionResponse,
   type ActivityKey,
   type ActivityRecord,
+  type ApplyExecutionMutationsRequest,
+  type ApplyExecutionMutationsResponse,
   type ClaimCapability,
   type ClaimKey,
   type ClaimRecord,
   type DueTimer,
   type EventKey,
   type EventRecord,
+  type GetExecutionOperationRequest,
+  type GetExecutionOperationResponse,
   type LatestWorkflowRunPointer,
+  type ReleaseExecutionRequest,
+  type ReleaseExecutionResponse,
+  type RenewExecutionRequest,
+  type RenewExecutionResponse,
   type TimerKey,
   type TimerRecord,
   type WorkflowKey,
   type WorkflowRecord,
 } from "./gen/temporaless/v1/temporaless_pb.js";
+
+export type FencedExecutionCapabilities = {
+  capability: FencedExecutionCapability;
+  storeIncarnation: string;
+};
 
 export type RecordStoreClient = Client<typeof RecordStoreService>;
 export type RecordQueryClient = Client<typeof RecordQueryService>;
@@ -285,7 +305,7 @@ export class ConnectStore {
     return response.claimCapability;
   }
 
-  async fencedExecutionCapability(): Promise<FencedExecutionCapability> {
+  async fencedExecutionCapabilities(): Promise<FencedExecutionCapabilities> {
     const response = await this.client.getStoreCapabilities(
       create(GetStoreCapabilitiesRequestSchema),
     );
@@ -294,9 +314,89 @@ export class ConnectStore {
       capability === FencedExecutionCapability.UNSPECIFIED ||
       capability === FencedExecutionCapability.UNSUPPORTED
     ) {
-      return FencedExecutionCapability.UNSUPPORTED;
+      return {
+        capability: FencedExecutionCapability.UNSUPPORTED,
+        storeIncarnation: "",
+      };
+    }
+    if (capability === FencedExecutionCapability.ATOMIC_RUN_MUTATIONS) {
+      const storeIncarnation = response.fencedExecutionStoreIncarnation;
+      const byteLength = new TextEncoder().encode(storeIncarnation).length;
+      if (byteLength < 1 || byteLength > 256) {
+        throw new Error(
+          "fenced execution store advertised ATOMIC_RUN_MUTATIONS without a valid store incarnation",
+        );
+      }
+      return { capability, storeIncarnation };
     }
     throw new Error(`fenced execution is not implemented: capability ${capability}`);
+  }
+
+  async fencedExecutionCapability(): Promise<FencedExecutionCapability> {
+    const { capability } = await this.fencedExecutionCapabilities();
+    return capability;
+  }
+
+  async acquireExecution(
+    request: AcquireExecutionRequest,
+  ): Promise<AcquireExecutionResponse> {
+    const response = await this.client.acquireExecution(
+      create(AcquireExecutionRequestSchema, request),
+    );
+    if (response.receipt === undefined) {
+      throw new Error("AcquireExecution response is missing receipt");
+    }
+    return response;
+  }
+
+  async renewExecution(
+    request: RenewExecutionRequest,
+  ): Promise<RenewExecutionResponse> {
+    const response = await this.client.renewExecution(
+      create(RenewExecutionRequestSchema, request),
+    );
+    if (response.receipt === undefined) {
+      throw new Error("RenewExecution response is missing receipt");
+    }
+    return response;
+  }
+
+  async releaseExecution(
+    request: ReleaseExecutionRequest,
+  ): Promise<ReleaseExecutionResponse> {
+    const response = await this.client.releaseExecution(
+      create(ReleaseExecutionRequestSchema, request),
+    );
+    if (response.receipt === undefined) {
+      throw new Error("ReleaseExecution response is missing receipt");
+    }
+    return response;
+  }
+
+  async applyExecutionMutations(
+    request: ApplyExecutionMutationsRequest,
+  ): Promise<ApplyExecutionMutationsResponse> {
+    const response = await this.client.applyExecutionMutations(
+      create(ApplyExecutionMutationsRequestSchema, request),
+    );
+    if (response.receipt === undefined) {
+      throw new Error("ApplyExecutionMutations response is missing receipt");
+    }
+    return response;
+  }
+
+  async getExecutionOperation(
+    request: GetExecutionOperationRequest,
+  ): Promise<GetExecutionOperationResponse> {
+    const response = await this.client.getExecutionOperation(
+      create(GetExecutionOperationRequestSchema, request),
+    );
+    if (response.found !== (response.receipt !== undefined)) {
+      throw new Error(
+        `GetExecutionOperation response has found=${response.found} with receipt present=${response.receipt !== undefined}`,
+      );
+    }
+    return response;
   }
 }
 

@@ -15,6 +15,8 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
+use prost::Message;
+
 mod proto_defaults;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -83,6 +85,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .include_source_info(true)
         .open_files([proto_out_file.strip_prefix(&proto_out_root)?.to_path_buf()])?
         .file_descriptor_set();
+
+    // Persist the compiled FileDescriptorSet so `prost-reflect` can transcode
+    // canonical ProtoJSON in ConnectRPC HTTP/JSON handlers.
+    fs::write(
+        out_dir.join("temporaless.binpb"),
+        descriptor_set.encode_to_vec(),
+    )?;
 
     // `enable_type_names()` emits `impl prost::Name for ...` for every generated
     // message, exposing the proto descriptor's full name (e.g.

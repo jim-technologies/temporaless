@@ -42,10 +42,12 @@ Backend capabilities govern atomic claims and event delivery. Go's direct
 OpenDAL store reports create-once event delivery as unsupported. A capable
 remote store can provide it. See [claims](claims.md) and [scheduling](scheduling.md).
 
-Rust covers canonical point records, workflow and activity replay, and ordinary
-activity retries. Its conditional claim write is a low-level store operation.
-Use Go or Python for runtime claim coordination, durable timers and waits,
-the timer write-ahead log, latest-pointer invariants, and Connect serving.
+Rust covers canonical point records, `_latest` pointers, `_due` timer ledgers,
+`if_not_exists` atomic claims and event delivery, workflow/activity replay,
+`sleep`, `wait_event`, and a distroless `temporaless-server` binary over
+OpenDAL `fs`. Use Go or Python for runtime claim coordination, concurrency
+keys, durable activity retry backoff, S3/object-store OpenDAL features, and
+full Connect HTTP/JSON serving.
 
 TypeScript exports generated records, store and query wrappers, and visual plan
 helpers. Use `@jim-technologies/temporaless/invariant` to serve the descriptor

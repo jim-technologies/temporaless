@@ -16,12 +16,11 @@ import (
 )
 
 type Handler struct {
-	// Reserved fenced-execution RPCs remain UNIMPLEMENTED until every mutation
-	// path has a qualified atomic backend and runtime session.
 	temporalessv1connect.UnimplementedRecordStoreServiceHandler
-	Store              storage.Store
-	ClaimStore         storage.ClaimStore
-	EventDeliveryStore storage.EventDeliveryStore
+	Store                storage.Store
+	ClaimStore           storage.ClaimStore
+	EventDeliveryStore   storage.EventDeliveryStore
+	FencedExecutionStore storage.FencedExecutionStore
 }
 
 // QueryHandler adapts an explicit storage.QueryStore into RecordQueryService.
@@ -41,6 +40,9 @@ func NewHandler(store storage.Store) *Handler {
 	if eventStore, ok := store.(storage.EventDeliveryStore); ok {
 		handler.EventDeliveryStore = eventStore
 	}
+	if fencedStore, ok := store.(storage.FencedExecutionStore); ok {
+		handler.FencedExecutionStore = fencedStore
+	}
 	return handler
 }
 
@@ -48,6 +50,9 @@ func NewHandlerWithClaims(store storage.Store, claimStore storage.ClaimStore) *H
 	handler := &Handler{Store: store, ClaimStore: claimStore}
 	if eventStore, ok := store.(storage.EventDeliveryStore); ok {
 		handler.EventDeliveryStore = eventStore
+	}
+	if fencedStore, ok := store.(storage.FencedExecutionStore); ok {
+		handler.FencedExecutionStore = fencedStore
 	}
 	return handler
 }
@@ -135,11 +140,124 @@ func (handler *Handler) GetStoreCapabilities(ctx context.Context, _ *connect.Req
 			)
 		}
 	}
+	fencedCapability := storage.FencedExecutionUnsupported
+	fencedIncarnation := ""
+	if handler.FencedExecutionStore != nil {
+		caps, err := handler.FencedExecutionStore.GetStoreCapabilities(ctx, &temporalessv1.GetStoreCapabilitiesRequest{})
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		fencedCapability, fencedIncarnation, err = storage.ValidateFencedExecutionCapabilities(caps)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
 	return connect.NewResponse(&temporalessv1.GetStoreCapabilitiesResponse{
-		ClaimCapability:           capability,
-		EventDeliveryCapability:   eventCapability,
-		FencedExecutionCapability: temporalessv1.FencedExecutionCapability_FENCED_EXECUTION_CAPABILITY_UNSUPPORTED,
+		ClaimCapability:                 capability,
+		EventDeliveryCapability:         eventCapability,
+		FencedExecutionCapability:       fencedCapability,
+		FencedExecutionStoreIncarnation: fencedIncarnation,
 	}), nil
+}
+
+func (handler *Handler) AcquireExecution(
+	ctx context.Context,
+	req *connect.Request[temporalessv1.AcquireExecutionRequest],
+) (*connect.Response[temporalessv1.AcquireExecutionResponse], error) {
+	if handler.FencedExecutionStore == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, storage.ErrFencedExecutionUnsupported)
+	}
+	if err := validateRPCRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp, err := handler.FencedExecutionStore.AcquireExecution(ctx, req.Msg)
+	if err != nil {
+		return nil, fencedConnectError(err)
+	}
+	if err := storage.ValidateAcquireExecutionResponse(req.Msg, resp); err != nil {
+		return nil, dataLossError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (handler *Handler) RenewExecution(
+	ctx context.Context,
+	req *connect.Request[temporalessv1.RenewExecutionRequest],
+) (*connect.Response[temporalessv1.RenewExecutionResponse], error) {
+	if handler.FencedExecutionStore == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, storage.ErrFencedExecutionUnsupported)
+	}
+	if err := validateRPCRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp, err := handler.FencedExecutionStore.RenewExecution(ctx, req.Msg)
+	if err != nil {
+		return nil, fencedConnectError(err)
+	}
+	if err := storage.ValidateRenewExecutionResponse(req.Msg, resp); err != nil {
+		return nil, dataLossError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (handler *Handler) ReleaseExecution(
+	ctx context.Context,
+	req *connect.Request[temporalessv1.ReleaseExecutionRequest],
+) (*connect.Response[temporalessv1.ReleaseExecutionResponse], error) {
+	if handler.FencedExecutionStore == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, storage.ErrFencedExecutionUnsupported)
+	}
+	if err := validateRPCRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp, err := handler.FencedExecutionStore.ReleaseExecution(ctx, req.Msg)
+	if err != nil {
+		return nil, fencedConnectError(err)
+	}
+	if err := storage.ValidateReleaseExecutionResponse(req.Msg, resp); err != nil {
+		return nil, dataLossError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (handler *Handler) ApplyExecutionMutations(
+	ctx context.Context,
+	req *connect.Request[temporalessv1.ApplyExecutionMutationsRequest],
+) (*connect.Response[temporalessv1.ApplyExecutionMutationsResponse], error) {
+	if handler.FencedExecutionStore == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, storage.ErrFencedExecutionUnsupported)
+	}
+	if err := validateRPCRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp, err := handler.FencedExecutionStore.ApplyExecutionMutations(ctx, req.Msg)
+	if err != nil {
+		return nil, fencedConnectError(err)
+	}
+	if err := storage.ValidateApplyExecutionMutationsResponse(req.Msg, resp); err != nil {
+		return nil, dataLossError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (handler *Handler) GetExecutionOperation(
+	ctx context.Context,
+	req *connect.Request[temporalessv1.GetExecutionOperationRequest],
+) (*connect.Response[temporalessv1.GetExecutionOperationResponse], error) {
+	if handler.FencedExecutionStore == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, storage.ErrFencedExecutionUnsupported)
+	}
+	if err := validateRPCRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp, err := handler.FencedExecutionStore.GetExecutionOperation(ctx, req.Msg)
+	if err != nil {
+		return nil, fencedConnectError(err)
+	}
+	if err := storage.ValidateGetExecutionOperationResponse(req.Msg, resp); err != nil {
+		return nil, dataLossError(err)
+	}
+	return connect.NewResponse(resp), nil
 }
 
 func (handler *Handler) GetWorkflow(ctx context.Context, req *connect.Request[temporalessv1.GetWorkflowRequest]) (*connect.Response[temporalessv1.GetWorkflowResponse], error) {
@@ -174,7 +292,7 @@ func (handler *Handler) PutWorkflow(ctx context.Context, req *connect.Request[te
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := handler.Store.PutWorkflow(ctx, req.Msg.GetRecord()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.PutWorkflowResponse{}), nil
 }
@@ -260,7 +378,7 @@ func (handler *Handler) PutTimer(ctx context.Context, req *connect.Request[tempo
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := handler.Store.PutTimer(ctx, req.Msg.GetRecord()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.PutTimerResponse{}), nil
 }
@@ -297,7 +415,7 @@ func (handler *Handler) PutActivity(ctx context.Context, req *connect.Request[te
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := handler.Store.PutActivity(ctx, req.Msg.GetRecord()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.PutActivityResponse{}), nil
 }
@@ -334,7 +452,7 @@ func (handler *Handler) PutEvent(ctx context.Context, req *connect.Request[tempo
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := handler.Store.PutEvent(ctx, req.Msg.GetRecord()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.PutEventResponse{}), nil
 }
@@ -474,7 +592,7 @@ func (handler *Handler) DeleteWorkflow(ctx context.Context, req *connect.Request
 	}
 	deleted, err := handler.Store.DeleteWorkflow(ctx, storage.WorkflowKeyFromProto(req.Msg.GetKey()))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.DeleteWorkflowResponse{Deleted: deleted}), nil
 }
@@ -485,7 +603,7 @@ func (handler *Handler) DeleteActivity(ctx context.Context, req *connect.Request
 	}
 	deleted, err := handler.Store.DeleteActivity(ctx, storage.ActivityKeyFromProto(req.Msg.GetKey()))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.DeleteActivityResponse{Deleted: deleted}), nil
 }
@@ -507,7 +625,7 @@ func (handler *Handler) DeleteEvent(ctx context.Context, req *connect.Request[te
 	}
 	deleted, err := handler.Store.DeleteEvent(ctx, storage.EventKeyFromProto(req.Msg.GetKey()))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	return connect.NewResponse(&temporalessv1.DeleteEventResponse{Deleted: deleted}), nil
 }
@@ -600,7 +718,7 @@ func (handler *Handler) DeleteRun(ctx context.Context, req *connect.Request[temp
 		for _, claim := range claims {
 			ok, err := handler.ClaimStore.DeleteClaim(ctx, storage.ClaimKeyFromProto(claim.GetKey()))
 			if err != nil {
-				return nil, connect.NewError(connect.CodeInternal, err)
+				return nil, storeConnectError(err)
 			}
 			if ok {
 				deleted++
@@ -610,7 +728,7 @@ func (handler *Handler) DeleteRun(ctx context.Context, req *connect.Request[temp
 	for _, activity := range activities {
 		ok, err := handler.Store.DeleteActivity(ctx, storage.ActivityKeyFromProto(activity.GetKey()))
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, storeConnectError(err)
 		}
 		if ok {
 			deleted++
@@ -619,7 +737,7 @@ func (handler *Handler) DeleteRun(ctx context.Context, req *connect.Request[temp
 	for _, timer := range timers {
 		ok, err := handler.Store.DeleteTimer(ctx, storage.TimerKeyFromProto(timer.GetKey()))
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, storeConnectError(err)
 		}
 		if ok {
 			deleted++
@@ -628,7 +746,7 @@ func (handler *Handler) DeleteRun(ctx context.Context, req *connect.Request[temp
 	for _, event := range events {
 		ok, err := handler.Store.DeleteEvent(ctx, storage.EventKeyFromProto(event.GetKey()))
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, storeConnectError(err)
 		}
 		if ok {
 			deleted++
@@ -637,7 +755,7 @@ func (handler *Handler) DeleteRun(ctx context.Context, req *connect.Request[temp
 
 	ok, err := handler.Store.DeleteWorkflow(ctx, key)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 	if ok {
 		deleted++
@@ -776,7 +894,7 @@ func (handler *Handler) TryCreateClaim(ctx context.Context, req *connect.Request
 
 	created, err := handler.ClaimStore.TryCreateClaim(ctx, req.Msg.GetRecord())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 
 	return connect.NewResponse(&temporalessv1.TryCreateClaimResponse{
@@ -826,7 +944,7 @@ func (handler *Handler) DeleteClaim(ctx context.Context, req *connect.Request[te
 	key := storage.ClaimKeyFromProto(req.Msg.GetKey())
 	deleted, err := handler.ClaimStore.DeleteClaim(ctx, key)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, storeConnectError(err)
 	}
 
 	return connect.NewResponse(&temporalessv1.DeleteClaimResponse{
@@ -925,6 +1043,8 @@ func sweepConnectError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, janitor.ErrClaimRunListingUnsupported):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, storage.ErrFencedRunProtected), errors.Is(err, storage.ErrRunRetired):
+		return fencedConnectError(err)
 	case errors.Is(err, janitor.ErrRunListingDataLoss), errors.Is(err, storage.ErrCorruptRecord):
 		return connect.NewError(connect.CodeDataLoss, err)
 	default:
@@ -973,6 +1093,9 @@ func eventDeliveryConnectError(err error, key storage.EventKey) error {
 	if errors.Is(err, storage.ErrCorruptRecord) {
 		return dataLossError(err)
 	}
+	if errors.Is(err, storage.ErrRunRetired) {
+		return fencedConnectError(err)
+	}
 	var reason temporalessv1.EventDeliveryFailureReason
 	switch {
 	case errors.Is(err, storage.ErrEventDeliveryUnsupported):
@@ -994,9 +1117,43 @@ func eventDeliveryConnectError(err error, key storage.EventKey) error {
 	return connectErr
 }
 
+func fencedConnectError(err error) error {
+	switch {
+	case errors.Is(err, storage.ErrFencedExecutionUnsupported):
+		return connect.NewError(connect.CodeUnimplemented, err)
+	case errors.Is(err, storage.ErrExecutionBusy):
+		return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("execution_busy: %w", err))
+	case errors.Is(err, storage.ErrOperationConflict):
+		return connect.NewError(connect.CodeAborted, fmt.Errorf("operation_conflict: %w", err))
+	case errors.Is(err, storage.ErrStoreIncarnationMismatch):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("store_incarnation_mismatch: %w", err))
+	case errors.Is(err, storage.ErrFencedRunProtected):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("fenced_run_protected: %w", err))
+	case errors.Is(err, storage.ErrTerminalImmutable):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal_immutable: %w", err))
+	case errors.Is(err, storage.ErrGenerationExhausted):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("generation_exhausted: %w", err))
+	case errors.Is(err, storage.ErrRunRetired):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("run_retired: %w", err))
+	case errors.Is(err, storage.ErrExecutionFence):
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("execution_fence: %w", err))
+	case errors.Is(err, storage.ErrCorruptRecord):
+		return dataLossError(err)
+	default:
+		var valErr *protovalidate.ValidationError
+		if errors.As(err, &valErr) {
+			return connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return connect.NewError(connect.CodeInternal, err)
+	}
+}
+
 func storeConnectError(err error) error {
 	if errors.Is(err, storage.ErrCorruptRecord) {
 		return dataLossError(err)
+	}
+	if storage.IsFencedCoordinationError(err) || errors.Is(err, storage.ErrExecutionBusy) {
+		return fencedConnectError(err)
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }

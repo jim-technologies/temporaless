@@ -14,6 +14,15 @@ Use this checklist with the [deployment guide](deployment.md) and
   `write_with_if_not_exists`; direct Go OpenDAL reports no atomic create, so Go
   delivery needs an atomic-capable remote ConnectStore or a native
   conditional-write adapter.
+- [ ] **Fenced execution backend qualified (when using `WorkflowOptions.fenced_execution`).**
+  Assert that `GetStoreCapabilities.fenced_execution_capability` is
+  `FENCED_EXECUTION_CAPABILITY_ATOMIC_RUN_MUTATIONS` with a stable non-empty
+  `fenced_execution_store_incarnation`. Route fenced runs through a qualified
+  transactional store (`SQLiteStore` for single-node ACID disk durability,
+  `TransactionalStore` for tests, or a custom distributed transactional
+  `FencedExecutionStore` behind ConnectStore). Direct non-transactional
+  `OpenDALStore` backends over S3/GCS/Azure/fs intentionally remain fail-closed
+  (`UNSUPPORTED`). See [fenced execution](fenced-execution.md).
 - [ ] **Isolated storage and tested recovery.** Use a separate bucket or
   restricted prefix per environment. Measure recovery time and the age of the
   last usable restore point against your recovery objectives.
@@ -245,7 +254,13 @@ The detailed deployment contract and method support matrix are in
   activity/paired retry-timer records, and delete the parent workflow record
   last. Then invoke once and resume dispatch. See `docs/runbook.md`.
 - [ ] **Disaster recovery runbook.** "Bucket gone" → restore from versioning / cross-region replica. "Process crash mid-timer-write" → the deterministic prepared record overlays and repairs the canonical timer before a later scan dispatches it (object-storage point writes are atomic).
-- [ ] **`ClaimBusy` budget watched.** A spike in `Code.ALREADY_EXISTS` indicates a live holder, a thundering herd, or a leaked create-only claim. Lease expiry does not free create-only claims; verify the owner is gone and delete the stale claim manually. CAS takeover is future-only.
+- [ ] **`ClaimBusy` / `ExecutionBusy` budget watched.** A spike in
+  `Code.ALREADY_EXISTS` indicates a live holder, a thundering herd, or (for
+  create-only claims) a leaked claim. Lease expiry does not free create-only
+  claims; verify the owner is gone and delete the stale claim manually. When
+  automatic lease renewal and expired-lease takeover are required, run against a
+  qualified transactional store with `WorkflowOptions.fenced_execution`
+  ([fenced execution](fenced-execution.md)).
 
 ## Read-only console (optional)
 

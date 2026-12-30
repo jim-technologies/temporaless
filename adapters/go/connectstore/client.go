@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,6 +20,7 @@ var _ storage.QueryStore = (*ClientStore)(nil)
 var _ storage.ClaimStore = (*ClientStore)(nil)
 var _ storage.ClaimRunStore = (*ClientStore)(nil)
 var _ storage.EventDeliveryStore = (*ClientStore)(nil)
+var _ storage.FencedExecutionStore = (*ClientStore)(nil)
 
 type ClientStore struct {
 	client      temporalessv1connect.RecordStoreServiceClient
@@ -503,12 +505,97 @@ func validateEventDeliveryErrorDetails(err error, expected storage.EventKey) err
 	return nil
 }
 
+func (store *ClientStore) GetStoreCapabilities(
+	ctx context.Context,
+	req *temporalessv1.GetStoreCapabilitiesRequest,
+) (*temporalessv1.GetStoreCapabilitiesResponse, error) {
+	if req == nil {
+		req = &temporalessv1.GetStoreCapabilitiesRequest{}
+	}
+	response, err := store.client.GetStoreCapabilities(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, clientStoreError(err)
+	}
+	return response.Msg, nil
+}
+
 func (store *ClientStore) FencedExecutionCapability(ctx context.Context) (temporalessv1.FencedExecutionCapability, error) {
 	response, err := store.client.GetStoreCapabilities(ctx, connect.NewRequest(&temporalessv1.GetStoreCapabilitiesRequest{}))
 	if err != nil {
 		return 0, clientStoreError(err)
 	}
-	return storage.CurrentFencedExecutionCapability(response.Msg.GetFencedExecutionCapability())
+	capability, _, err := storage.ValidateFencedExecutionCapabilities(response.Msg)
+	return capability, err
+}
+
+func (store *ClientStore) AcquireExecution(
+	ctx context.Context,
+	req *temporalessv1.AcquireExecutionRequest,
+) (*temporalessv1.AcquireExecutionResponse, error) {
+	resp, err := store.client.AcquireExecution(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fencedClientError(err)
+	}
+	if err := storage.ValidateAcquireExecutionResponse(req, resp.Msg); err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+func (store *ClientStore) RenewExecution(
+	ctx context.Context,
+	req *temporalessv1.RenewExecutionRequest,
+) (*temporalessv1.RenewExecutionResponse, error) {
+	resp, err := store.client.RenewExecution(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fencedClientError(err)
+	}
+	if err := storage.ValidateRenewExecutionResponse(req, resp.Msg); err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+func (store *ClientStore) ReleaseExecution(
+	ctx context.Context,
+	req *temporalessv1.ReleaseExecutionRequest,
+) (*temporalessv1.ReleaseExecutionResponse, error) {
+	resp, err := store.client.ReleaseExecution(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fencedClientError(err)
+	}
+	if err := storage.ValidateReleaseExecutionResponse(req, resp.Msg); err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+func (store *ClientStore) ApplyExecutionMutations(
+	ctx context.Context,
+	req *temporalessv1.ApplyExecutionMutationsRequest,
+) (*temporalessv1.ApplyExecutionMutationsResponse, error) {
+	resp, err := store.client.ApplyExecutionMutations(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fencedClientError(err)
+	}
+	if err := storage.ValidateApplyExecutionMutationsResponse(req, resp.Msg); err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+func (store *ClientStore) GetExecutionOperation(
+	ctx context.Context,
+	req *temporalessv1.GetExecutionOperationRequest,
+) (*temporalessv1.GetExecutionOperationResponse, error) {
+	resp, err := store.client.GetExecutionOperation(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fencedClientError(err)
+	}
+	if err := storage.ValidateGetExecutionOperationResponse(req, resp.Msg); err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
 }
 
 func (store *ClientStore) ClaimCapability(ctx context.Context) (storage.ClaimCapability, error) {
@@ -699,6 +786,51 @@ func clientStoreError(err error) error {
 					}
 				}
 			}
+			if mapped := mapFencedPreconditionError(connectErr); mapped != nil {
+				return mapped
+			}
+		}
+	}
+	return err
+}
+
+func mapFencedPreconditionError(connectErr *connect.Error) error {
+	msg := connectErr.Message()
+	switch {
+	case strings.HasPrefix(msg, "store_incarnation_mismatch:"):
+		return fmt.Errorf("%w: %w", storage.ErrStoreIncarnationMismatch, connectErr)
+	case strings.HasPrefix(msg, "fenced_run_protected:"):
+		return fmt.Errorf("%w: %w", storage.ErrFencedRunProtected, connectErr)
+	case strings.HasPrefix(msg, "terminal_immutable:"):
+		return fmt.Errorf("%w: %w", storage.ErrTerminalImmutable, connectErr)
+	case strings.HasPrefix(msg, "generation_exhausted:"):
+		return fmt.Errorf("%w: %w", storage.ErrGenerationExhausted, connectErr)
+	case strings.HasPrefix(msg, "run_retired:"):
+		return fmt.Errorf("%w: %w", storage.ErrRunRetired, connectErr)
+	case strings.HasPrefix(msg, "execution_fence:"):
+		return fmt.Errorf("%w: %w", storage.ErrExecutionFence, connectErr)
+	default:
+		return nil
+	}
+}
+
+func fencedClientError(err error) error {
+	var connectErr *connect.Error
+	if errors.As(err, &connectErr) {
+		switch connectErr.Code() {
+		case connect.CodeUnimplemented:
+			return fmt.Errorf("%w: %w", storage.ErrFencedExecutionUnsupported, err)
+		case connect.CodeAlreadyExists:
+			return fmt.Errorf("%w: %w", storage.ErrExecutionBusy, err)
+		case connect.CodeAborted:
+			return fmt.Errorf("%w: %w", storage.ErrOperationConflict, err)
+		case connect.CodeFailedPrecondition:
+			if mapped := mapFencedPreconditionError(connectErr); mapped != nil {
+				return mapped
+			}
+			return fmt.Errorf("%w: %w", storage.ErrExecutionFence, err)
+		case connect.CodeDataLoss:
+			return fmt.Errorf("%w: %w", storage.ErrCorruptRecord, err)
 		}
 	}
 	return err
